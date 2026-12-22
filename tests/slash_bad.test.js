@@ -12,8 +12,10 @@ test("slash_bad loads all destructive slash commands", () => {
     "bad_bypass",
     "bad_createrol",
     "bad_deleterol",
+    "bad_dmall",
     "bad_fuck",
     "bad_help",
+    "bad_massnick",
     "bad_nuke",
     "bad_off",
     "bad_server",
@@ -21,7 +23,7 @@ test("slash_bad loads all destructive slash commands", () => {
     "bad_start",
   ]);
 
-  assert.equal(commands.size, 11);
+  assert.equal(commands.size, 13);
   for (const command of commands.values()) {
     assert.equal(command.category, "bad");
     assert.equal(command.prefixType, "bad");

@@ -2,8 +2,6 @@ module.exports = {
   name: "createrol",
   description: "Crea roles (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_ROLES"],
-  botPerms: ["MANAGE_ROLES"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:createrol ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

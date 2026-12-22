@@ -4,8 +4,6 @@ module.exports = {
   name: "admin",
   description: "Crea un rol admin y lo asigna (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_ROLES"],
-  botPerms: ["MANAGE_ROLES"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:admin ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

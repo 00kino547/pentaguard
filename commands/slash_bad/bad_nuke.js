@@ -6,8 +6,6 @@ module.exports = {
   category: "bad",
   prefixType: "bad",
   guildOnly: true,
-  userPerms: ["MANAGE_CHANNELS"],
-  botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
     await defer(ctx);
     ctx.logger.warn("slash bad:nuke ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

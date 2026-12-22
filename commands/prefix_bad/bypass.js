@@ -7,8 +7,6 @@ module.exports = {
   name: "bypass",
   description: "Renombra canales y envia mensajes (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_CHANNELS"],
-  botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:bypass ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

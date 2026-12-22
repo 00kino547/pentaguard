@@ -55,7 +55,8 @@ function canUseCommand(ctx, command) {
   if (command.guildOnly && !ctx.guild) {
     return { ok: false, reason: t("guildOnly") };
   }
-  if (command.userPerms && command.userPerms.length > 0) {
+  const isBad = command.category === "bad" || command.prefixType === "bad";
+  if (!isBad && command.userPerms && command.userPerms.length > 0) {
     const missing = command.userPerms.filter((perm) => !memberHasPerm(ctx.member, perm));
     if (missing.length > 0 && !isOwner(ctx.user.id)) {
       return { ok: false, reason: t("needPerms", missing) };

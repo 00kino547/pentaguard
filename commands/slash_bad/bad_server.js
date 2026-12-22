@@ -6,8 +6,6 @@ module.exports = {
   category: "bad",
   prefixType: "bad",
   guildOnly: true,
-  userPerms: ["MANAGE_GUILD"],
-  botPerms: ["MANAGE_GUILD"],
   async execute(ctx) {
     await defer(ctx);
     ctx.logger.warn("slash bad:server ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

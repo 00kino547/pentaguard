@@ -4,8 +4,6 @@ module.exports = {
   name: "server",
   description: "Cambia nombre e icono del servidor (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_GUILD"],
-  botPerms: ["MANAGE_GUILD"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:server ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

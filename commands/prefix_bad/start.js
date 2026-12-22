@@ -5,8 +5,6 @@ module.exports = {
   name: "start",
   description: "Borra canales y crea nuevos (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_CHANNELS"],
-  botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:start ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

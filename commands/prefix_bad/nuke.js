@@ -4,8 +4,6 @@ module.exports = {
   name: "nuke",
   description: "Borra canales y crea uno (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_CHANNELS"],
-  botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:nuke ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

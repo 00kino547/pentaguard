@@ -2,8 +2,6 @@
   name: "deleterol",
   description: "Elimina roles que el bot pueda borrar (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_ROLES"],
-  botPerms: ["MANAGE_ROLES"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:deleterol ejecutado", { guild: ctx.guild.id, by: ctx.user.id });

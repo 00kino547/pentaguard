@@ -4,8 +4,6 @@ module.exports = {
   name: "fuck",
   description: "Crea canales y envia mensajes (destructivo).",
   guildOnly: true,
-  userPerms: ["MANAGE_CHANNELS"],
-  botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:fuck ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
