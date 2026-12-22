@@ -1,19 +1,19 @@
-{
-  "name": "nodejs",
-  "version": "1.0.0",
-  "description": "",
+﻿{
+  "name": "pentaguard-bot",
+  "version": "2.1.0",
+  "description": "Bot de Discord (discord.js v14) con moderacion, panel web y comandos por prefijo.",
   "main": "index.js",
   "scripts": {
-    "run": "node ."
+    "start": "node index.js",
+    "check": "node scripts/check.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@types/node": "^18.0.6",
-    "discord.js": "^12.5.3",
-    "fs": "^0.0.1-security",
-    "global-tunnel": "^1.2.0",
-    "node-fetch": "^3.2.6"
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "global-tunnel": "^1.2.0"
   }
 }

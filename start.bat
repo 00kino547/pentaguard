@@ -1,5 +1,3 @@
-@echo off
-
-title Penta Guard
-
-node index.js
+﻿@echo off
+npm start
+pause

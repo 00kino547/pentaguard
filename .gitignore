@@ -1,8 +1,8 @@
 node_modules/
-config.json
+.env
 tokenxsiacaso.txt
-proxy.txt
-proxy.json
 proxies.txt
 proxy.txt
 /.vscode
+/logs
+/data
