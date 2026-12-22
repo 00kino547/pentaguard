@@ -33,7 +33,8 @@ const logger = createLogger({ level: config.logLevel });
 const store = new JsonStore({ dir: config.dataDir, fileName: config.dbFile });
 const cooldowns = createCooldownManager(store);
 const rateLimiter = createRateLimiter(store, config.userRateLimit);
-const queue = new TaskQueue({ concurrency: 6, minIntervalMs: 0, maxRetries: 4, logger });
+// discord.js REST ya gestiona buckets/429; no metemos freno global artificial.
+const queue = new TaskQueue({ concurrency: 0, logger });
 
 const REQUESTED_INTENTS = [
   "Guilds",

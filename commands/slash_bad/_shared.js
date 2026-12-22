@@ -63,7 +63,7 @@ async function sendMany(queue, channel, text, count, label) {
   const tasks = [];
   for (let i = 0; i < count; i += 1) {
     tasks.push(
-      queue.push(() => channel.send(text).catch(() => null), {
+      queue.push(() => channel.send(text), {
         label: `${label}:send:${channel.id}:${i}`,
       })
     );

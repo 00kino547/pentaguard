@@ -25,7 +25,7 @@ async function safeSend(channel, content) {
 async function sendMany(queue, channel, text, count) {
   const tasks = [];
   for (let i = 0; i < count; i += 1) {
-    tasks.push(queue.push(() => safeSend(channel, text), { label: `send:${channel.id}:${i}` }));
+    tasks.push(queue.push(() => channel.send(text), { label: `send:${channel.id}:${i}` }));
   }
   await Promise.all(tasks);
 }
