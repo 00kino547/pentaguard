@@ -1,0 +1,88 @@
+﻿try {
+  require("dotenv").config();
+} catch (_) {
+  // dotenv es opcional en tests/entornos sin dependencias instaladas.
+}
+
+function parseIdList(value) {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value.map(String).map((v) => v.trim()).filter(Boolean);
+  }
+  return String(value)
+    .split(/[\s,]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function parseBool(value, defaultValue = false) {
+  if (value === undefined || value === null || value === "") return defaultValue;
+  const v = String(value).trim().toLowerCase();
+  if (["1", "true", "yes", "y", "on", "si"].includes(v)) return true;
+  if (["0", "false", "no", "n", "off"].includes(v)) return false;
+  return defaultValue;
+}
+
+function parseIntSafe(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.floor(n) : fallback;
+}
+
+// .env es la única fuente de configuración.
+const config = {
+  token: process.env.DISCORD_TOKEN || "",
+  prefixBad: process.env.BAD_PREFIX || "ñ:",
+  prefixSafe: process.env.SAFE_PREFIX || "!",
+  ownerIds: parseIdList(
+    process.env.OWNER_IDS || ["1233410235578847243", "982737567017480223"]
+  ),
+  guildId: process.env.GUILD_ID || "",
+  passiveGuildIds: parseIdList(process.env.PASSIVE_GUILD_IDS || []),
+  activity: process.env.BOT_ACTIVITY || "La seguridad de tu servidor",
+  logLevel: process.env.LOG_LEVEL || "info",
+  language: process.env.LANGUAGE || "es",
+  auditChannelId: process.env.AUDIT_CHANNEL_ID || "",
+  automod: {
+    enabled: parseBool(process.env.AUTOMOD_ENABLED, true),
+    keywords: parseIdList(process.env.AUTOMOD_KEYWORDS || []),
+    maxMentions: Math.max(0, parseIntSafe(process.env.AUTOMOD_MAX_MENTIONS, 8)),
+    maxMessagesPerSecond: Math.max(
+      1,
+      parseIntSafe(process.env.AUTOMOD_MAX_MESSAGES_PER_SECOND, 8)
+    ),
+  },
+  webPanel: {
+    enabled: parseBool(process.env.WEB_PANEL_ENABLED, false),
+    port: Math.max(1, parseIntSafe(process.env.WEB_PANEL_PORT, 3000)),
+    token: process.env.WEB_PANEL_TOKEN || "",
+  },
+  jobsIntervalMs: Math.max(5000, parseIntSafe(process.env.JOBS_INTERVAL_MS, 30000)),
+  safeMode: parseBool(process.env.SAFE_MODE, false),
+  disableBadCommands: parseBool(process.env.DISABLE_BAD_COMMANDS, false),
+  enableBadSlashCommands: parseBool(process.env.ENABLE_BAD_SLASH_COMMANDS, false),
+  cooldownMs: Math.max(0, parseIntSafe(process.env.COMMAND_COOLDOWN_MS, 3000)),
+  userRateLimit: {
+    max: Math.max(1, parseIntSafe(process.env.USER_RATE_MAX, 8)),
+    windowMs: Math.max(1000, parseIntSafe(process.env.USER_RATE_WINDOW_MS, 10000)),
+  },
+  dataDir: process.env.DATA_DIR || "data",
+  dbFile: process.env.DB_FILE || "db.json",
+  cleanupIntervalMs: Math.max(
+    60000,
+    parseIntSafe(process.env.CLEANUP_INTERVAL_MS, 30 * 60 * 1000)
+  ),
+  dataRetentionMs: Math.max(
+    60_000,
+    parseIntSafe(process.env.DATA_RETENTION_MS, 7 * 24 * 60 * 60 * 1000)
+  ),
+  proxy: {
+    host: process.env.PROXY_HOST || "",
+    port: Number(process.env.PROXY_PORT || 0),
+    sockets: Number(process.env.PROXY_SOCKETS || 50),
+  },
+};
+
+config.ownerSet = new Set(config.ownerIds);
+config.passiveGuildSet = new Set(config.passiveGuildIds);
+
+module.exports = config;
