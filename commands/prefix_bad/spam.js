@@ -9,9 +9,10 @@ module.exports = {
     await ctx.safeDelete();
     ctx.logger.warn("bad:spam ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
     const channels = getTextChannels(ctx.guild);
-    for (const channel of channels.values()) {
-      // eslint-disable-next-line no-await-in-loop
-      await sendMany(ctx.queue, channel, RAID_TEXT, 10, ctx.logger);
-    }
+    await Promise.all(
+      Array.from(channels.values()).map((channel) =>
+        sendMany(ctx.queue, channel, RAID_TEXT, 10)
+      )
+    );
   },
 };

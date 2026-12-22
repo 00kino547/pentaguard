@@ -60,15 +60,15 @@ async function queuedDeleteChannels(queue, channels, logger, label) {
 }
 
 async function sendMany(queue, channel, text, count, label) {
+  const tasks = [];
   for (let i = 0; i < count; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    const sent = await queue.push(
-      () =>
-        channel.send(text).catch(() => null),
-      { label: `${label}:send:${channel.id}:${i}` }
+    tasks.push(
+      queue.push(() => channel.send(text).catch(() => null), {
+        label: `${label}:send:${channel.id}:${i}`,
+      })
     );
-    if (!sent) break;
   }
+  await Promise.all(tasks);
 }
 
 module.exports = {

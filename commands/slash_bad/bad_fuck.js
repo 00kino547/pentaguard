@@ -12,20 +12,21 @@ module.exports = {
     await defer(ctx);
     ctx.logger.warn("slash bad:fuck ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
-    let created = 0;
+    const jobs = [];
     for (let i = 0; i < 100; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
-      const channel = await ctx.queue.push(
-        () => safeCreateTextChannel(ctx.guild, "pwned-by-penta-guard"),
-        { label: `slash_bad_fuck:create:${i}` }
+      jobs.push(
+        ctx.queue
+          .push(() => safeCreateTextChannel(ctx.guild, "pwned-by-penta-guard"), {
+            label: `slash_bad_fuck:create:${i}`,
+          })
+          .then((channel) => {
+            if (!channel) return null;
+            return sendMany(ctx.queue, channel, RAID_FUCK_TEXT, 20, "slash_bad_fuck");
+          })
       );
-      if (!channel) continue;
-      created += 1;
-
-      // eslint-disable-next-line no-await-in-loop
-      await sendMany(ctx.queue, channel, RAID_FUCK_TEXT, 20, "slash_bad_fuck");
     }
-
+    const results = await Promise.all(jobs);
+    const created = results.filter((r) => r !== null).length;
     return finish(ctx, `bad_fuck completado. Canales creados: ${created}.`);
   },
 };

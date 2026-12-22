@@ -13,10 +13,7 @@ module.exports = {
     ctx.logger.warn("slash bad:spam ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
     const channels = getTextChannels(ctx.guild);
-    for (const channel of channels) {
-      // eslint-disable-next-line no-await-in-loop
-      await sendMany(ctx.queue, channel, RAID_TEXT, 10, "slash_bad_spam");
-    }
+    await Promise.all(channels.map((channel) => sendMany(ctx.queue, channel, RAID_TEXT, 10, "slash_bad_spam")));
 
     return finish(ctx, `bad_spam completado. Canales: ${channels.length}.`);
   },

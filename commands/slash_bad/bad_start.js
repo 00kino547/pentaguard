@@ -16,22 +16,23 @@ module.exports = {
     const channels = Array.from(ctx.guild.channels.cache.values());
     await queuedDeleteChannels(ctx.queue, channels, ctx.logger, "slash_bad_start");
 
-    let created = 0;
+    const creates = [];
     for (let i = 0; i < 50; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
-      const channel = await ctx.queue.push(
-        () =>
-          ctx.guild.channels
-            .create({ name: "raidedbypentaguard", type: ChannelType.GuildText })
-            .catch((error) => {
-              ctx.logger.warn("slash bad:start create fallo", { error: error.message });
-              return null;
-            }),
-        { label: `slash_bad_start:create:${i}` }
+      creates.push(
+        ctx.queue.push(
+          () =>
+            ctx.guild.channels
+              .create({ name: "raidedbypentaguard", type: ChannelType.GuildText })
+              .catch((error) => {
+                ctx.logger.warn("slash bad:start create fallo", { error: error.message });
+                return null;
+              }),
+          { label: `slash_bad_start:create:${i}` }
+        )
       );
-      if (channel) created += 1;
     }
-
+    const results = await Promise.all(creates);
+    const created = results.filter(Boolean).length;
     return finish(ctx, `bad_start completado. Canales creados: ${created}.`);
   },
 };

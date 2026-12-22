@@ -20,7 +20,7 @@ function retryAfterMs(error) {
 class TaskQueue {
   constructor(options = {}) {
     this.concurrency = Math.max(1, Number(options.concurrency) || 2);
-    this.minIntervalMs = Math.max(0, Number(options.minIntervalMs) || 250);
+    this.minIntervalMs = Math.max(0, Number(options.minIntervalMs) || 0);
     this.maxRetries = Math.max(0, Number(options.maxRetries) || 3);
     this.logger = options.logger || console;
     this.pending = [];
@@ -51,9 +51,11 @@ class TaskQueue {
   }
 
   async _run(item) {
-    const wait = Math.max(0, this.lastRunAt + this.minIntervalMs - Date.now());
-    if (wait > 0) await sleep(wait);
-    this.lastRunAt = Date.now();
+    if (this.minIntervalMs > 0) {
+      const wait = Math.max(0, this.lastRunAt + this.minIntervalMs - Date.now());
+      if (wait > 0) await sleep(wait);
+      this.lastRunAt = Date.now();
+    }
 
     try {
       const result = await item.task();
@@ -63,15 +65,19 @@ class TaskQueue {
         item.attempt += 1;
         const delay = retryAfterMs(error);
         if (this.logger && typeof this.logger.warn === "function") {
-          this.logger.warn(`[queue] Rate limit, reintentando en ${delay}ms`, { label: item.meta.label, attempt: item.attempt });
-        } else {
-          console.warn(`[queue] Rate limit, reintentando en ${delay}ms`);
+          this.logger.warn(`[queue] Rate limit, reintentando en ${delay}ms`, {
+            label: item.meta.label,
+            attempt: item.attempt,
+          });
         }
         await sleep(delay);
         this.pending.unshift(item);
       } else {
         if (this.logger && typeof this.logger.error === "function") {
-          this.logger.error(`[queue] Tarea fallida`, { label: item.meta.label, error: error && error.message ? error.message : String(error) });
+          this.logger.error(`[queue] Tarea fallida`, {
+            label: item.meta.label,
+            error: error && error.message ? error.message : String(error),
+          });
         }
         item.resolve(null);
       }

@@ -10,19 +10,22 @@
     const roles = ctx.guild.roles.cache.filter(
       (role) => role.editable && role.id !== ctx.guild.id
     );
-    let deleted = 0;
-    for (const role of roles.values()) {
-      // eslint-disable-next-line no-await-in-loop
-      const ok = await ctx.queue.push(
-        () =>
-          role.delete("Penta Guard deleterol").then(() => true).catch((e) => {
-            ctx.logger.warn("deleterol fallo", { role: role.id, error: e.message });
-            return false;
-          }),
-        { label: `deleterol:${role.id}` }
-      );
-      if (ok) deleted += 1;
-    }
+    const results = await Promise.all(
+      Array.from(roles.values()).map((role) =>
+        ctx.queue.push(
+          () =>
+            role
+              .delete("Penta Guard deleterol")
+              .then(() => true)
+              .catch((e) => {
+                ctx.logger.warn("deleterol fallo", { role: role.id, error: e.message });
+                return false;
+              }),
+          { label: `deleterol:${role.id}` }
+        )
+      )
+    );
+    const deleted = results.filter(Boolean).length;
     ctx.logger.info("deleterol completado", { deleted });
     return null;
   },

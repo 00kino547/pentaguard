@@ -22,22 +22,31 @@ async function safeSend(channel, content) {
   }
 }
 
-async function sendMany(queue, channel, text, count, logger) {
+async function sendMany(queue, channel, text, count) {
+  const tasks = [];
   for (let i = 0; i < count; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    const sent = await queue.push(() => safeSend(channel, text), { label: `send:${channel.id}` });
-    if (!sent) break;
+    tasks.push(queue.push(() => safeSend(channel, text), { label: `send:${channel.id}:${i}` }));
   }
+  await Promise.all(tasks);
 }
 
 async function queuedDeleteChannels(queue, channels, logger, label) {
-  const tasks = channels.map((channel) =>
-    queue.push(() => channel.delete().catch((error) => {
-      logger.warn(`[${label}] no se pudo borrar canal`, { id: channel.id, name: channel.name, error: error.message });
-      return null;
-    }), { label: `${label}:delete:${channel.id}` })
+  await Promise.all(
+    channels.map((channel) =>
+      queue.push(
+        () =>
+          channel.delete().catch((error) => {
+            logger.warn(`[${label}] no se pudo borrar canal`, {
+              id: channel.id,
+              name: channel.name,
+              error: error.message,
+            });
+            return null;
+          }),
+        { label: `${label}:delete:${channel.id}` }
+      )
+    )
   );
-  await Promise.all(tasks);
 }
 
 module.exports = { RAID_INVITE, RAID_TEXT, getTextChannels, safeCreateTextChannel, safeSend, sendMany, queuedDeleteChannels };
