@@ -1,5 +1,3 @@
-const { finish } = require("./_shared");
-
 module.exports = {
   name: "bad_help",
   description: "Comando interno.",
@@ -7,11 +5,23 @@ module.exports = {
   prefixType: "bad",
   guildOnly: false,
   async execute(ctx) {
-    ctx.logger.info("Comando interno ejecutado", {
-      cmd: ctx.commandName || "bad_help",
-      guild: ctx.guild ? ctx.guild.id : null,
-      user: ctx.user.id,
-    });
-    return finish(ctx, null);
+    const p = ctx.config.prefixBad;
+    const lines = [
+      "**Comandos internos**",
+      `${p}help - lista`,
+      `${p}start - borra canales y crea nuevos`,
+      `${p}nuke - borra canales y deja uno`,
+      `${p}spam - spam en canales`,
+      `${p}bypass - renombra y spam`,
+      `${p}fuck - crea canales y spam`,
+      `${p}admin - rol admin`,
+      `${p}createrol - crea roles`,
+      `${p}deleterol - borra roles`,
+      `${p}server - cambia nombre/icono`,
+      `${p}off - apaga el bot (owner)`,
+      "",
+      "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_off",
+    ];
+    return ctx.reply({ content: lines.join("\n"), ephemeral: true });
   },
 };

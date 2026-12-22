@@ -33,8 +33,9 @@ test("descripciones slash ocultas son neutras", () => {
   }
 });
 
-test("bad_help no enumera comandos", () => {
+test("bad_help responde en privado al autor", () => {
   const source = readSource("commands/slash_bad/bad_help.js");
-  assert.doesNotMatch(source, /bad_(start|nuke|spam|bypass|fuck|admin|createrol|deleterol|server|off)/i);
-  assert.doesNotMatch(source, /destructiv/i);
+  assert.match(source, /ephemeral:\s*true/);
+  assert.match(source, /ctx\.reply/);
+  assert.doesNotMatch(source, /channel\.send|interaction\.channel/);
 });
