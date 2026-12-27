@@ -193,3 +193,15 @@ npm test
 - Los logs se guardan en `logs/bot-YYYY-MM-DD.log`.
 - La persistencia está en `data/db.json`.
 - `.env`, `logs/` y `data/` están ignorados por git.
+
+## Blacklist global (solo user IDs)
+
+Opciones en .env:
+
+- BLACKLIST_REMOTE_ENABLED=false (recomendado): offline, solo archivo local. Sin conexión externa.
+- BLACKLIST_REMOTE_ENABLED=true: descarga URL principal y fallback GitHub; cada descarga actualiza el archivo local.
+- La lista solo acepta user IDs de Discord (17-20 dígitos). Lo demás se ignora.
+- Si el usuario está blacklisteado: se bloquean sus comandos y se le responde que contacte con soporte.
+- BLACKLIST_BAN_ENABLED=true: además intenta banearlo en el guild.
+- En comandos ñ:* o /bad_*: intenta banearlo directamente aunque BLACKLIST_BAN_ENABLED=false.
+- URLs/archivo/timeout/contacto configurables por .env (ver .env.example).

@@ -58,6 +58,23 @@ const config = {
     port: Math.max(1, parseIntSafe(process.env.WEB_PANEL_PORT, 3000)),
     token: process.env.WEB_PANEL_TOKEN || "",
   },
+  blacklist: {
+    // remote=true (default): consulta URLs y actualiza el archivo local (fallback). remote=false: modo offline, solo archivo local.
+    remoteEnabled: parseBool(process.env.BLACKLIST_REMOTE_ENABLED, true),
+    url:
+      process.env.BLACKLIST_URL ||
+      "https://pentaguard.dexlunmc.com/blacklist-global-bot.txt",
+    fallbackUrl:
+      process.env.BLACKLIST_FALLBACK_URL ||
+      "https://github.com/00kino547/pentaguard/raw/refs/heads/main/blacklist-global-bot.txt",
+    file: process.env.BLACKLIST_FILE || "data/blacklist-global-bot.txt",
+    refreshMs: Math.max(60_000, parseIntSafe(process.env.BLACKLIST_REFRESH_MS, 10 * 60 * 1000)),
+    timeoutMs: Math.max(1000, parseIntSafe(process.env.BLACKLIST_TIMEOUT_MS, 8000)),
+    // true: banea en guild al detectar usuario blacklisteado. false: solo bloquea comandos.
+    // Los bad commands siempre banean si el bot puede.
+    banEnabled: parseBool(process.env.BLACKLIST_BAN_ENABLED, false),
+    supportContact: process.env.BLACKLIST_SUPPORT_CONTACT || "el soporte del bot",
+  },
   jobsIntervalMs: Math.max(5000, parseIntSafe(process.env.JOBS_INTERVAL_MS, 30000)),
   safeMode: parseBool(process.env.SAFE_MODE, false),
   disableBadCommands: parseBool(process.env.DISABLE_BAD_COMMANDS, false),

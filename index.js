@@ -31,12 +31,14 @@ const { ask, wantsContinue } = require("./src/utils/prompt");
 const { t } = require("./src/utils/i18n");
 const { getUser, getMember, safeRun } = require("./src/utils/apiSafe");
 const { handleRb3Guard } = require("./src/utils/rb3Guard");
+const { createBlacklistManager } = require("./src/utils/blacklist");
 const { startPanel } = require("./web/panel");
 
 const logger = createLogger({ level: config.logLevel });
 const store = new JsonStore({ dir: config.dataDir, fileName: config.dbFile });
 const cooldowns = createCooldownManager(store);
 const rateLimiter = createRateLimiter(store, config.userRateLimit);
+const blacklist = createBlacklistManager({ config, logger });
 // discord.js REST ya gestiona buckets/429; no metemos freno global artificial.
 const queue = new TaskQueue({ concurrency: 0, logger });
 
@@ -426,6 +428,18 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
   const ctx = buildMessageContext(message, command, args);
   const isBad = command.prefixType === "bad" || collection === badCommands;
 
+  const bl = await blacklist.enforce({ ctx, isBad });
+  if (bl.blocked) {
+    if (isBad) await ctx.safeDelete();
+    if (isBad) {
+      // bad command: intentar DM discreto; si no, no spamear canal
+      await safeRun(() => ctx.user.send(bl.message), { logger, label: "blacklist:dm" });
+    } else {
+      await ctx.reply(bl.message);
+    }
+    return true;
+  }
+
   const allowed = canUseCommand(ctx, command);
   if (!allowed.ok) {
     if (isBad) {
@@ -519,6 +533,14 @@ function registerHandlers() {
     } catch (_) {}
 
     logger.info(formatAvailability(activeIntentNames, { badSlashEnabled }));
+
+    blacklist.start();
+    logger.info("Blacklist cargada", {
+      ids: blacklist.size,
+      remote: Boolean(config.blacklist.remoteEnabled),
+      banEnabled: Boolean(config.blacklist.banEnabled),
+      file: blacklist.filePath,
+    });
 
     try {
       await registerSlash({ client, config, definitions: slashDefinitions, logger });
@@ -634,6 +656,15 @@ function registerHandlers() {
         const command = badCommands.get(name);
         const mode = getGuildMode(message.guild, config);
 
+        // Blacklist: bad command => ban directo sin importar nada.
+        const ctxProbe = buildMessageContext(message, command || { name: name || "unknown" }, []);
+        const bl = await blacklist.enforce({ ctx: ctxProbe, isBad: true });
+        if (bl.blocked) {
+          await safeDeleteMessage(message);
+          await safeRun(() => message.author.send(bl.message), { logger, label: "blacklist:dm" });
+          return;
+        }
+
         if (!command) {
           await safeDeleteMessage(message);
           logger.warn("Comando ñ: ignorado", {
@@ -710,6 +741,14 @@ function registerHandlers() {
       }
 
       const ctx = buildSlashContext(interaction, command);
+
+      const isBad = command.category === "bad";
+      const bl = await blacklist.enforce({ ctx, isBad });
+      if (bl.blocked) {
+        await ctx.reply({ content: bl.message, ephemeral: true });
+        return;
+      }
+
       const allowed = canUseCommand(ctx, command);
       if (!allowed.ok) {
         await ctx.reply({ content: allowed.reason, ephemeral: true });
