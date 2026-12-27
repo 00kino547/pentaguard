@@ -534,13 +534,21 @@ function registerHandlers() {
 
     logger.info(formatAvailability(activeIntentNames, { badSlashEnabled }));
 
-    blacklist.start();
+    const blInit = blacklist.start();
     logger.info("Blacklist cargada", {
       ids: blacklist.size,
       remote: Boolean(config.blacklist.remoteEnabled),
       banEnabled: Boolean(config.blacklist.banEnabled),
       file: blacklist.filePath,
     });
+    Promise.resolve(blInit).then((result) => {
+      if (!result) return;
+      logger.info("Blacklist refrescada", {
+        ok: Boolean(result.ok),
+        source: result.source,
+        ids: blacklist.size,
+      });
+    }).catch(() => null);
 
     try {
       await registerSlash({ client, config, definitions: slashDefinitions, logger });

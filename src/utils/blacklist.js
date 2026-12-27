@@ -95,13 +95,27 @@ function createBlacklistManager(options = {}) {
           const parsed = parseBlacklist(text);
           ids = parsed;
           writeLocal(filePath, text, logger);
+          if (logger && typeof logger.info === "function") {
+            logger.info("[blacklist] lista actualizada", { source: url, count: ids.size, file: filePath });
+          }
           return { ok: true, source: url, count: ids.size };
         } catch (error) {
           logger.warn("[blacklist] fallo al descargar lista", { url, error: error.message });
         }
       }
 
-      ids = readLocal(filePath, logger);
+      const local = readLocal(filePath, logger);
+      if (local.size > 0) {
+        ids = local;
+      }
+      if (logger && typeof logger.info === "function") {
+        logger.info("[blacklist] usando archivo local", {
+          source: "local-fallback",
+          count: ids.size,
+          file: filePath,
+          keptPrevious: local.size === 0 && ids.size > 0,
+        });
+      }
       return { ok: false, source: "local-fallback", count: ids.size };
     })().finally(() => {
       refreshing = null;
@@ -151,8 +165,9 @@ function createBlacklistManager(options = {}) {
   }
 
   function start() {
-    refresh().catch((error) => {
+    const initial = refresh().catch((error) => {
       logger.warn("[blacklist] refresh inicial fallo", { error: error.message });
+      return { ok: false, error: error.message };
     });
     if (settings.remoteEnabled) {
       timer = setInterval(() => {
@@ -162,6 +177,7 @@ function createBlacklistManager(options = {}) {
       }, refreshMs);
       timer.unref?.();
     }
+    return initial;
   }
 
   function stop() {
