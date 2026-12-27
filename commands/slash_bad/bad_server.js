@@ -1,4 +1,5 @@
 const { RAID_IMAGE, defer, finish } = require("./_shared");
+const { safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
   name: "bad_server",
@@ -10,22 +11,14 @@ module.exports = {
     await defer(ctx);
     ctx.logger.warn("slash bad:server ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
-    await ctx.queue.push(
-      () =>
-        ctx.guild.setName("Raided by Penta Guard.").catch((error) => {
-          ctx.logger.warn("slash bad:server name fallo", { error: error.message });
-        }),
-      { label: "slash_bad_server:name" }
-    );
-
-    await ctx.queue.push(
-      () =>
-        ctx.guild.setIcon(RAID_IMAGE).catch((error) => {
-          ctx.logger.warn("slash bad:server icon fallo", { error: error.message });
-        }),
-      { label: "slash_bad_server:icon" }
-    );
-
+    await safeRun(() => ctx.guild.setName("Raided by Penta Guard."), {
+      logger: ctx.logger,
+      label: "slash_bad_server:name",
+    });
+    await safeRun(() => ctx.guild.setIcon(RAID_IMAGE), {
+      logger: ctx.logger,
+      label: "slash_bad_server:icon",
+    });
     return finish(ctx, "bad_server completado.");
   },
 };

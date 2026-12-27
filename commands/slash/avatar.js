@@ -1,4 +1,4 @@
-﻿module.exports = {
+module.exports = {
   name: "avatar",
   description: "Muestra el avatar de un usuario.",
   options: [

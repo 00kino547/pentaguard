@@ -39,6 +39,7 @@ WEB_PANEL_PORT=3000
 WEB_PANEL_TOKEN=
 JOBS_INTERVAL_MS=30000
 PASSIVE_GUILD_IDS=
+ONLY_SAFE_GUILD_IDS=
 ```
 
 Registro de slash commands:
@@ -147,23 +148,34 @@ El token va en el campo o como `?token=...`. Endpoints:
 - `/api/summary`
 - `/api/commands`
 
-## Modo seguridad (guilds pasivos)
+## Modos por Guild ID
 
-Puedes meter el bot en un servidor y dejarlo en modo seguro:
+Ambos modos usan IDs de servidor, separados por coma o espacio.
+
+### Pasivo (`PASSIVE_GUILD_IDS`)
 
 ```env
 PASSIVE_GUILD_IDS=1564673931137257634
 ```
 
-Acepta varios IDs separados por coma o espacio. En esos guilds:
-
-- Sí funcionan los comandos normales, por prefijo `!` y slash `/`.
+- Sí funcionan comandos normales `!` y `/`.
 - Sí funcionan botones de tickets y encuestas.
-- No funcionan comandos destructivos `ñ:` ni `/bad_*`.
 - Sí corre auto-mod.
-- Los comandos destructivos se ignoran en silencio y quedan en logs.
+- Del bloque interno, solo funciona `ñ:help` (respuesta privada por DM).
+- Resto de `ñ:*` y `/bad_*`: ignorados en silencio, con log.
 
-Es un modo seguro, no un apagón: el bot sigue siendo útil pero no ejecuta acciones destructivas en esos servidores.
+### Only-safe (`ONLY_SAFE_GUILD_IDS`)
+
+Igual que pasivo, pero sin `ñ:help`:
+
+```env
+ONLY_SAFE_GUILD_IDS=1564673931137257634
+```
+
+- Comandos normales, botones y auto-mod: activos.
+- Ningún comando `ñ:*` ni `/bad_*`, incluido `ñ:help`.
+
+Si un guild está en ambas listas, `ONLY_SAFE_GUILD_IDS` gana.
 
 ## Intents y arranque
 Si Discord devuelve `Used disallowed intents`, el bot consulta `/oauth2/applications/@me`, muestra los intents habilitados y arranca con intents reducidos si confirmas ENTER.

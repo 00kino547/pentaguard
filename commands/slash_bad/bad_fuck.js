@@ -1,4 +1,8 @@
 const { RAID_FUCK_TEXT, defer, finish, safeCreateTextChannel, sendMany } = require("./_shared");
+const { runBounded } = require("../../src/utils/apiSafe");
+
+const CHANNEL_COUNT = 100;
+const MESSAGES_PER_CHANNEL = 20;
 
 module.exports = {
   name: "bad_fuck",
@@ -10,21 +14,17 @@ module.exports = {
     await defer(ctx);
     ctx.logger.warn("slash bad:fuck ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
-    const jobs = [];
-    for (let i = 0; i < 100; i += 1) {
-      jobs.push(
-        ctx.queue
-          .push(() => safeCreateTextChannel(ctx.guild, "pwned-by-penta-guard"), {
-            label: `slash_bad_fuck:create:${i}`,
-          })
-          .then((channel) => {
-            if (!channel) return null;
-            return sendMany(ctx.queue, channel, RAID_FUCK_TEXT, 20, "slash_bad_fuck");
-          })
-      );
-    }
-    const results = await Promise.all(jobs);
-    const created = results.filter((r) => r !== null).length;
-    return finish(ctx, `bad_fuck completado. Canales creados: ${created}.`);
+    const indexes = Array.from({ length: CHANNEL_COUNT }, (_, index) => index);
+    const result = await runBounded(
+      indexes,
+      async () => {
+        const channel = await safeCreateTextChannel(ctx.guild, "pwned-by-penta-guard", ctx.logger, "slash_bad_fuck:create");
+        if (!channel) throw new Error("no se pudo crear canal");
+        await sendMany(channel, RAID_FUCK_TEXT, MESSAGES_PER_CHANNEL, "slash_bad_fuck", ctx.logger);
+        return channel;
+      },
+      { logger: ctx.logger, label: "slash_bad_fuck" }
+    );
+    return finish(ctx, `bad_fuck completado. Canales creados: ${result.ok}.`);
   },
 };

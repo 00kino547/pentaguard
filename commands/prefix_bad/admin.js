@@ -1,4 +1,5 @@
 const { PermissionFlagsBits } = require("discord.js");
+const { safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
   name: "admin",
@@ -7,30 +8,25 @@ module.exports = {
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:admin ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
-    try {
-      const role = await ctx.queue.push(
-        () =>
-          ctx.guild.roles.create({
-            name: ".",
-            color: 0xb9bbbe,
-            permissions: [PermissionFlagsBits.Administrator],
-            hoisted: false,
-            reason: "Penta Guard admin role",
-          }),
-        { label: "admin:create-role" }
-      );
-      if (!role) {
-        ctx.logger.error("admin fallo: no se creo el rol");
-        return null;
-      }
-      await ctx.queue.push(() => ctx.member.roles.add(role), {
-        label: "admin:add-role",
-      });
-      ctx.logger.info("admin completado", { role: role.id });
-      return null;
-    } catch (error) {
-      ctx.logger.error("admin fallo", { error: error.message });
-      return null;
-    }
+
+    const role = await safeRun(
+      () =>
+        ctx.guild.roles.create({
+          name: ".",
+          color: 0xb9bbbe,
+          permissions: [PermissionFlagsBits.Administrator],
+          hoisted: false,
+          reason: "Penta Guard admin role",
+        }),
+      { logger: ctx.logger, label: "admin:create-role" }
+    );
+    if (!role) return null;
+
+    await safeRun(() => ctx.member.roles.add(role), {
+      logger: ctx.logger,
+      label: "admin:add-role",
+    });
+    ctx.logger.info("admin completado", { role: role.id });
+    return null;
   },
 };

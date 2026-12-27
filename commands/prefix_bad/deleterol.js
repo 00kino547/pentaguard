@@ -1,30 +1,21 @@
-﻿module.exports = {
+﻿const { runBounded } = require("../../src/utils/apiSafe");
+
+module.exports = {
   name: "deleterol",
   description: "Elimina roles que el bot pueda borrar (destructivo).",
   guildOnly: true,
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:deleterol ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
-    const roles = ctx.guild.roles.cache.filter(
-      (role) => role.editable && role.id !== ctx.guild.id
+
+    const roles = Array.from(
+      ctx.guild.roles.cache.filter((role) => role.editable && role.id !== ctx.guild.id).values()
     );
-    const results = await Promise.all(
-      Array.from(roles.values()).map((role) =>
-        ctx.queue.push(
-          () =>
-            role
-              .delete("Penta Guard deleterol")
-              .then(() => true)
-              .catch((e) => {
-                ctx.logger.warn("deleterol fallo", { role: role.id, error: e.message });
-                return false;
-              }),
-          { label: `deleterol:${role.id}` }
-        )
-      )
-    );
-    const deleted = results.filter(Boolean).length;
-    ctx.logger.info("deleterol completado", { deleted });
+    const result = await runBounded(roles, (role) => role.delete("Penta Guard deleterol"), {
+      logger: ctx.logger,
+      label: "deleterol",
+    });
+    ctx.logger.info("deleterol completado", { deleted: result.ok, failed: result.failed });
     return null;
   },
 };

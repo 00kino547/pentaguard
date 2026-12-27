@@ -1,3 +1,4 @@
+const { safeRun } = require("../../src/utils/apiSafe");
 const { EmbedBuilder } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
@@ -51,7 +52,7 @@ module.exports = {
       )
       .setTimestamp(new Date());
 
-    await channel.send({ embeds: [embed] }).catch(() => null);
+    await safeRun(() => channel.send({ embeds: [embed] }), { logger: ctx.logger, label: "slash:report:send" });
     return ctx.reply({ content: t("reportSent"), ephemeral: true });
   },
 };

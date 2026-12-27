@@ -1,4 +1,4 @@
-﻿const { formatDuration } = require("../../src/utils/common");
+const { formatDuration } = require("../../src/utils/common");
 
 module.exports = {
   name: "uptime",

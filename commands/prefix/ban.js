@@ -1,4 +1,5 @@
-﻿const { pickMember } = require("../../src/utils/common");
+const { safeRun } = require("../../src/utils/apiSafe");
+const { pickMember } = require("../../src/utils/common");
 
 module.exports = {
   name: "ban",
@@ -12,7 +13,8 @@ module.exports = {
     if (!member.bannable) return ctx.reply("No puedo banear a ese miembro.");
     const reason = (ctx.args || []).slice(1).join(" ").trim() || `Ban por ${ctx.user.tag}`;
     try {
-      await member.ban({ reason });
+      const ok = await safeRun(() => member.ban({ reason }).then(() => true), { logger: ctx.logger, label: "prefix:ban" });
+      if (!ok) return ctx.reply("No pude banear al miembro.");
       return ctx.reply(`Baneado: ${member.user.tag}`);
     } catch (error) {
       ctx.logger.error("ban fallo", { error: error.message });

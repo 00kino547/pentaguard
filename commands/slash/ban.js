@@ -1,4 +1,7 @@
-﻿module.exports = {
+const { PermissionFlagsBits } = require("discord.js");
+const { getMember, safeRun } = require("../../src/utils/apiSafe");
+
+module.exports = {
   name: "ban",
   description: "Banea a un miembro.",
   options: [
@@ -10,15 +13,16 @@
     if (!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)) return ctx.reply({ content: "Te falta permiso: BAN_MEMBERS", ephemeral: true });
     const user = ctx.getUserOption("usuario", true);
     const reason = String(ctx.getString("razon") || `Ban por ${ctx.user.tag}`);
-    const member = await ctx.guild.members.fetch(user.id).catch(() => null);
+    const member = await getMember(ctx.guild, user.id, { logger: ctx.logger });
     if (!member) return ctx.reply({ content: "No encontre al miembro.", ephemeral: true });
     if (!member.bannable) return ctx.reply({ content: "No puedo banear a ese miembro.", ephemeral: true });
-    try {
-      await member.ban({ reason });
-      return ctx.reply({ content: `Baneado: ${member.user.tag}` });
-    } catch (error) {
-      ctx.logger.error("slash ban fallo", { error: error.message });
-      return ctx.reply({ content: "No pude banear al miembro.", ephemeral: true });
-    }
+
+    const result = await safeRun(() => member.ban({ reason }).then(() => true), {
+      logger: ctx.logger,
+      label: "slash:ban",
+    });
+    return result
+      ? ctx.reply({ content: `Baneado: ${member.user.tag}` })
+      : ctx.reply({ content: "No pude banear al miembro.", ephemeral: true });
   },
 };

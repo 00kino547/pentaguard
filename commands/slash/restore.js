@@ -1,5 +1,6 @@
 const { ChannelType } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const { safeRun } = require("../../src/utils/apiSafe");
 
 function convertOverwrites(overwrites) {
   if (!Array.isArray(overwrites)) return [];
@@ -35,7 +36,7 @@ module.exports = {
     for (const role of backup.roles || []) {
       if (ctx.guild.roles.cache.some((r) => r.name === role.name)) continue;
       // eslint-disable-next-line no-await-in-loop
-      const ok = await ctx.queue.push(
+      const ok = await safeRun(
         () =>
           ctx.guild.roles
             .create({
@@ -46,9 +47,8 @@ module.exports = {
               permissions: role.permissions || "0",
               reason: `restore ${backup.id}`,
             })
-            .then(() => true)
-            .catch(() => false),
-        { label: `restore:role:${role.name}` }
+            .then(() => true),
+        { logger: ctx.logger, label: `restore:role:${role.name}` }
       );
       if (ok) rolesCreated += 1;
     }
@@ -62,19 +62,17 @@ module.exports = {
       if (ctx.guild.channels.cache.some((c) => c.name === channel.name && c.type === channel.type)) continue;
 
       // eslint-disable-next-line no-await-in-loop
-      const created = await ctx.queue.push(
+      const created = await safeRun(
         () =>
-          ctx.guild.channels
-            .create({
-              name: channel.name,
-              type: channel.type,
-              parent: parent ? parent.id : undefined,
-              topic: channel.topic || undefined,
-              nsfw: Boolean(channel.nsfw),
-              permissionOverwrites: convertOverwrites(channel.overwrites),
-            })
-            .catch(() => null),
-        { label: `restore:channel:${channel.name}` }
+          ctx.guild.channels.create({
+            name: channel.name,
+            type: channel.type,
+            parent: parent ? parent.id : undefined,
+            topic: channel.topic || undefined,
+            nsfw: Boolean(channel.nsfw),
+            permissionOverwrites: convertOverwrites(channel.overwrites),
+          }),
+        { logger: ctx.logger, label: `restore:channel:${channel.name}` }
       );
       if (created) channelsCreated += 1;
     }

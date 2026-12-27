@@ -1,4 +1,7 @@
-const { RAID_BYPASS_TEXT, defer, finish, getTextChannels, sendMany } = require("./_shared");
+const { RAID_BYPASS_TEXT, defer, finish, getTextChannels, spamChannels } = require("./_shared");
+const { runBounded } = require("../../src/utils/apiSafe");
+
+const MESSAGES_PER_CHANNEL = 10;
 
 module.exports = {
   name: "bad_bypass",
@@ -11,20 +14,13 @@ module.exports = {
     ctx.logger.warn("slash bad:bypass ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
     const channels = getTextChannels(ctx.guild);
-    await Promise.all(
-      channels.map(async (channel) => {
-        await ctx.queue.push(
-          () =>
-            channel.setName("bypassed-by-penta-guard").catch((error) => {
-              ctx.logger.warn("slash bad:bypass rename fallo", { id: channel.id, error: error.message });
-              return null;
-            }),
-          { label: `slash_bad_bypass:rename:${channel.id}` }
-        );
-        await sendMany(ctx.queue, channel, RAID_BYPASS_TEXT, 10, "slash_bad_bypass");
-      })
-    );
-
+    await runBounded(channels, (channel) => channel.setName("bypassed-by-penta-guard"), {
+      logger: ctx.logger,
+      label: "slash_bad_bypass:rename"
+    });
+    if (channels.length > 0) {
+      await spamChannels(channels, RAID_BYPASS_TEXT, MESSAGES_PER_CHANNEL, "slash_bad_bypass", ctx.logger);
+    }
     return finish(ctx, `bad_bypass completado. Canales: ${channels.length}.`);
   },
 };

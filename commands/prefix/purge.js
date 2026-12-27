@@ -1,4 +1,5 @@
-﻿module.exports = {
+const { safeRun } = require("../../src/utils/apiSafe");
+module.exports = {
   name: "purge",
   aliases: ["clear", "clean"],
   description: "Borra mensajes recientes (1-100).",
@@ -12,7 +13,8 @@
     }
     if (!ctx.channel || !ctx.channel.bulkDelete) return ctx.reply("Este canal no soporta purge.");
     try {
-      const deleted = await ctx.channel.bulkDelete(amount, true);
+      const deleted = await safeRun(() => ctx.channel.bulkDelete(amount, true), { logger: ctx.logger, label: "prefix:purge" });
+      if (!deleted) return ctx.reply("No pude borrar mensajes (permisos o mensajes muy antiguos).");
       const reply = await ctx.reply(`Borrados ${deleted.size} mensajes.`);
       if (reply && reply.delete) {
         setTimeout(() => reply.delete().catch(() => {}), 4000);

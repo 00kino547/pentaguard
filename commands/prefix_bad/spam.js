@@ -1,4 +1,6 @@
-﻿const { getTextChannels, sendMany, RAID_TEXT } = require("./_shared");
+﻿const { getTextChannels, spamChannels, RAID_TEXT } = require("./_shared");
+
+const MESSAGES_PER_CHANNEL = 10;
 
 module.exports = {
   name: "spam",
@@ -7,11 +9,11 @@ module.exports = {
   async execute(ctx) {
     await ctx.safeDelete();
     ctx.logger.warn("bad:spam ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
+
     const channels = getTextChannels(ctx.guild);
-    await Promise.all(
-      Array.from(channels.values()).map((channel) =>
-        sendMany(ctx.queue, channel, RAID_TEXT, 10)
-      )
-    );
+    if (channels.length === 0) return null;
+
+    await spamChannels(channels, RAID_TEXT, MESSAGES_PER_CHANNEL, "spam", ctx.logger);
+    return null;
   },
 };

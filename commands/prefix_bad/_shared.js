@@ -1,52 +1,61 @@
 const { ChannelType } = require("discord.js");
-﻿const RAID_INVITE = "https://discord.gg/7bnf3mk9nj";
+const { runBounded, safeRun } = require("../../src/utils/apiSafe");
+const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+
+const RAID_INVITE = "https://discord.gg/7bnf3mk9nj";
 const RAID_TEXT = `Nuked by Penta Guard. ${RAID_INVITE} @everyone`;
 
+const BULK_CONCURRENCY = 8;
+const BULK_GAP_MS = 20;
+
 function getTextChannels(guild) {
-  return guild.channels.cache.filter((channel) => channel.type === ChannelType.GuildText);
-}
-
-async function safeCreateTextChannel(guild, name) {
-  try {
-    return await guild.channels.create({ name, type: ChannelType.GuildText });
-  } catch (_) {
-    return null;
-  }
-}
-
-async function safeSend(channel, content) {
-  try {
-    return await channel.send(content);
-  } catch (_) {
-    return null;
-  }
-}
-
-async function sendMany(queue, channel, text, count) {
-  const tasks = [];
-  for (let i = 0; i < count; i += 1) {
-    tasks.push(queue.push(() => channel.send(text), { label: `send:${channel.id}:${i}` }));
-  }
-  await Promise.all(tasks);
-}
-
-async function queuedDeleteChannels(queue, channels, logger, label) {
-  await Promise.all(
-    channels.map((channel) =>
-      queue.push(
-        () =>
-          channel.delete().catch((error) => {
-            logger.warn(`[${label}] no se pudo borrar canal`, {
-              id: channel.id,
-              name: channel.name,
-              error: error.message,
-            });
-            return null;
-          }),
-        { label: `${label}:delete:${channel.id}` }
-      )
-    )
+  return Array.from(
+    guild.channels.cache.filter((channel) => channel.type === ChannelType.GuildText).values()
   );
 }
 
-module.exports = { RAID_INVITE, RAID_TEXT, getTextChannels, safeCreateTextChannel, safeSend, sendMany, queuedDeleteChannels };
+async function safeCreateTextChannel(guild, name, logger = console, label = "create-channel") {
+  return safeRun(() => guild.channels.create({ name, type: ChannelType.GuildText }), {
+    logger,
+    label,
+  });
+}
+
+async function safeSend(channel, content, logger = console, label = "send") {
+  return safeRun(() => channel.send(content), { logger, label });
+}
+
+async function spamChannels(channels, text, perChannel, label, logger = console) {
+  const tasks = roundRobinTasks(channels, perChannel);
+  return runBucketBounded(tasks, ({ item }) => item.send(text), {
+    logger,
+    label,
+    concurrency: Math.min(Math.max(8, channels.length), 24),
+    gapMs: 20,
+    maxTotalMs: 180_000,
+  });
+}
+
+async function sendMany(channel, text, count, label, logger = console) {
+  return spamChannels([channel], text, count, `${label}:send:${channel.id}`, logger);
+}
+
+async function deleteChannels(channels, logger, label) {
+  return runBounded(channels, (channel) => channel.delete(), {
+    logger,
+    label: `${label}:delete`,
+    concurrency: BULK_CONCURRENCY,
+    gapMs: BULK_GAP_MS,
+  });
+}
+
+module.exports = {
+  RAID_INVITE,
+  RAID_TEXT,
+  getTextChannels,
+  safeCreateTextChannel,
+  safeSend,
+  sendMany,
+  spamChannels,
+  deleteChannels,
+};

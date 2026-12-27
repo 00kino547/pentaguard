@@ -1,3 +1,4 @@
+const { safeRun } = require("../../src/utils/apiSafe");
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -23,7 +24,7 @@ module.exports = {
       .replace(/[^a-z0-9-]/g, "-")
       .slice(0, 16);
 
-    const channel = await guild.channels.create({
+    const channel = await safeRun(() => guild.channels.create({
       name: `ticket-${suffix}`,
       type: ChannelType.GuildText,
       permissionOverwrites: [
@@ -46,7 +47,8 @@ module.exports = {
           ],
         },
       ],
-    });
+    }), { logger: ctx.logger, label: "slash:ticket:create" });
+    if (!channel) return ctx.reply({ content: t("notFound"), ephemeral: true });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -64,7 +66,7 @@ module.exports = {
       )
       .setTimestamp(new Date());
 
-    await channel.send({ embeds: [embed], components: [row] });
+    await safeRun(() => channel.send({ embeds: [embed], components: [row] }), { logger: ctx.logger, label: "slash:ticket:send" });
 
     const ticket = ctx.store.addTicket(guild.id, {
       channelId: channel.id,

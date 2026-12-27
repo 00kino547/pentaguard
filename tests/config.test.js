@@ -44,3 +44,10 @@ test("REPORT_CHANNEL_ID is not part of config", () => {
   const config = loadConfigWithEnv({ REPORT_CHANNEL_ID: "123" });
   assert.equal("reportChannelId" in config, false);
 });
+
+test("ONLY_SAFE_GUILD_IDS builds onlySafeGuildSet", () => {
+  const config = loadConfigWithEnv({ ONLY_SAFE_GUILD_IDS: "111, 222" });
+  assert.equal(config.onlySafeGuildSet.has("111"), true);
+  assert.equal(config.onlySafeGuildSet.has("222"), true);
+  assert.equal(config.onlySafeGuildSet.has("333"), false);
+});

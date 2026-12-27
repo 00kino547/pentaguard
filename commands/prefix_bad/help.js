@@ -1,3 +1,5 @@
+const DELETE_AFTER_MS = 1500;
+
 module.exports = {
   name: "help",
   aliases: ["ayuda"],
@@ -18,20 +20,43 @@ module.exports = {
       `${p}deleterol - borra roles`,
       `${p}server - cambia nombre/icono`,
       `${p}dmall <mensaje> - DM a miembros`,
+      `${p}dmspam [veces] <mensaje> - DMs repetidos a miembros`,
       `${p}massnick <apodo|clear> - apodo masivo`,
       `${p}off - apaga el bot (owner)`,
       "",
-      "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_massnick /bad_off",
+      "Permisos: ninguno. Solo off requiere owner.",
+      "",
+      "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off",
     ];
 
+    let confirmation = "Help enviado a MD.";
     try {
       await ctx.message.author.send(lines.join("\n"));
     } catch (error) {
+      const isNoMutual =
+        error.code === 50007 ||
+        /cannot send messages to this user|no mutual servers|missing access/i.test(
+          String(error.message || "")
+        );
+      confirmation = isNoMutual
+        ? "No se pudo enviar a MD: sin servidores mutuos o DMs cerrados."
+        : "No se pudo enviar el help a MD.";
       ctx.logger.warn("No se pudo DM help interno", {
         user: ctx.message.author.id,
         error: error.message,
       });
     }
+
+    const sent = await ctx.reply(confirmation);
+    const messages = [ctx.message, sent].filter(Boolean);
+    const timer = setTimeout(() => {
+      for (const message of messages) {
+        if (typeof message.delete === "function") {
+          message.delete().catch(() => null);
+        }
+      }
+    }, DELETE_AFTER_MS);
+    timer.unref?.();
     return null;
   },
 };

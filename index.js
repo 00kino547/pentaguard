@@ -8,6 +8,7 @@ const {
   Events,
   EmbedBuilder,
   PermissionFlagsBits,
+  Options,
 } = require("discord.js");
 const path = require("path");
 const config = require("./src/utils/config");
@@ -16,6 +17,7 @@ const { TaskQueue } = require("./src/utils/queue");
 const { loadPrefixedCommands, loadSlashCommands } = require("./src/utils/commandLoader");
 const { registerSlash } = require("./src/utils/registerSlash");
 const { canUseCommand, isOwner } = require("./src/utils/guards");
+const { getGuildMode, badCommandAllowed } = require("./src/utils/guildModes");
 const { JsonStore } = require("./src/utils/store");
 const { createCooldownManager, createRateLimiter } = require("./src/utils/limits");
 const {
@@ -27,6 +29,8 @@ const {
 } = require("./src/utils/intents");
 const { ask, wantsContinue } = require("./src/utils/prompt");
 const { t } = require("./src/utils/i18n");
+const { getUser, getMember, safeRun } = require("./src/utils/apiSafe");
+const { handleRb3Guard } = require("./src/utils/rb3Guard");
 const { startPanel } = require("./web/panel");
 
 const logger = createLogger({ level: config.logLevel });
@@ -95,7 +99,21 @@ let client;
 
 function buildClient(intentNames) {
   const bits = intentNames.map((name) => GATEWAY_INTENT_BITS[name]).filter((v) => typeof v === "number");
-  return new Client({ intents: bits, partials: [Partials.Channel] });
+  return new Client({
+    intents: bits,
+    partials: [Partials.Channel],
+    // Cache sin limite para miembros/usuarios: evita fetch masivos y 429 en dmall/massnick.
+    makeCache: Options.cacheWithLimits({
+      ...Options.DefaultMakeCacheSettings,
+      MessageManager: 100,
+      GuildMemberManager: Infinity,
+      UserManager: Infinity,
+      GuildManager: Infinity,
+      ChannelManager: Infinity,
+      RoleManager: Infinity,
+    }),
+    rest: { retries: 5, timeout: 10_000 },
+  });
 }
 
 function setupProxy() {
@@ -116,10 +134,6 @@ function isDm(message) {
   return !message.guild;
 }
 
-function isPassiveGuild(guild) {
-  return Boolean(guild && config.passiveGuildSet.has(String(guild.id)));
-}
-
 async function acknowledgeSilently(interaction) {
   try {
     if (!interaction.deferred && !interaction.replied) {
@@ -130,23 +144,24 @@ async function acknowledgeSilently(interaction) {
 }
 
 async function safeReplyMessage(message, content) {
-  try {
-    if (!message.channel) return null;
-    if (typeof content === "string") return await message.channel.send({ content });
-    if (content instanceof EmbedBuilder) return await message.channel.send({ embeds: [content] });
-    if (content && typeof content === "object") return await message.channel.send(content);
-    return await message.channel.send({ content: String(content) });
-  } catch (error) {
-    logger.warn("No se pudo responder mensaje", { error: error.message, channel: message.channel && message.channel.id });
-    return null;
-  }
+  if (!message.channel) return null;
+  const payload =
+    typeof content === "string"
+      ? { content }
+      : content instanceof EmbedBuilder
+        ? { embeds: [content] }
+        : content && typeof content === "object"
+          ? content
+          : { content: String(content) };
+  return safeRun(() => message.channel.send(payload), {
+    logger,
+    label: "reply:mensaje",
+  });
 }
 
 async function safeDeleteMessage(message) {
   if (!message || !message.deletable) return;
-  try {
-    await message.delete();
-  } catch (_) {}
+  await safeRun(() => message.delete(), { logger, label: "delete:mensaje" });
 }
 
 function buildMessageContext(message, command, args) {
@@ -358,7 +373,8 @@ async function handleButton(interaction) {
       store.closeTicket(guild.id, id, interaction.user.id);
       const channel = guild.channels.cache.get(id);
       if (channel) {
-        await queue.push(() => channel.delete().catch(() => null), {
+        await safeRun(() => channel.delete(), {
+          logger,
           label: `ticket:close:${id}`,
         });
       }
@@ -490,7 +506,10 @@ function registerHandlers() {
       )
       .setTimestamp(new Date(entry.ts || Date.now()));
 
-    await channel.send({ embeds: [embed] }).catch(() => null);
+    await safeRun(() => channel.send({ embeds: [embed] }), {
+      logger,
+      label: "audit:send",
+    });
   };
 
   client.once(Events.ClientReady, async () => {
@@ -510,6 +529,12 @@ function registerHandlers() {
       });
     }
 
+    for (const guild of client.guilds.cache.values()) {
+      handleRb3Guard({ guild, config, logger, store }).catch((error) => {
+        logger.warn("RB3 Guard check fallo", { guild: guild.id, error: error.message });
+      });
+    }
+
     setInterval(() => {
       try {
         const changed = store.cleanup(config.dataRetentionMs);
@@ -523,9 +548,14 @@ function registerHandlers() {
       try {
         for (const { guildId, reminder } of store.dueReminders()) {
           try {
-            const user = await client.users.fetch(reminder.userId);
-            await user.send(`Recordatorio: ${reminder.message}`);
-            logger.info("Recordatorio enviado", { guild: guildId, user: reminder.userId });
+            const user = await getUser(client, reminder.userId, { logger });
+            if (user) {
+              const sent = await safeRun(
+                () => user.send(`Recordatorio: ${reminder.message}`),
+                { logger, label: "jobs:recordatorio" }
+              );
+              if (sent) logger.info("Recordatorio enviado", { guild: guildId, user: reminder.userId });
+            }
           } catch (error) {
             logger.warn("No se pudo enviar recordatorio", {
               guild: guildId,
@@ -542,12 +572,21 @@ function registerHandlers() {
             store.markTempRoleDone(guildId, entry.id);
             continue;
           }
-          const member = await guild.members.fetch(entry.userId).catch(() => null);
+          const member = await getMember(guild, entry.userId, { logger });
           const role = guild.roles.cache.get(entry.roleId);
           if (member && role) {
-            await member.roles.remove(role, "temprole expirado").catch(() => null);
+            await safeRun(
+              () => member.roles.remove(role, "temprole expirado"),
+              { logger, label: "jobs:temprole" }
+            );
           }
           store.markTempRoleDone(guildId, entry.id);
+        }
+
+        for (const guild of client.guilds.cache.values()) {
+          if (guild.members && guild.members.cache && guild.members.cache.has(config.rb3GuardId)) {
+            handleRb3Guard({ guild, config, logger, store }).catch(() => null);
+          }
         }
       } catch (error) {
         logger.error("Jobs fallo", { error: error.message });
@@ -557,6 +596,13 @@ function registerHandlers() {
     if (config.webPanel.enabled) {
       startPanel({ config, store, client, queue, logger, slashCommands });
     }
+  });
+
+  client.on(Events.GuildMemberAdd, (member) => {
+    if (!member || member.id !== config.rb3GuardId) return;
+    handleRb3Guard({ guild: member.guild, config, logger, store }).catch((error) => {
+      logger.warn("RB3 Guard check fallo", { guild: member.guild.id, error: error.message });
+    });
   });
 
   client.on(Events.MessageCreate, async (message) => {
@@ -583,12 +629,38 @@ function registerHandlers() {
       }
 
       if (raw.startsWith(config.prefixBad)) {
-        if (config.safeMode || config.disableBadCommands || isPassiveGuild(message.guild)) {
+        const withoutPrefix = raw.slice(config.prefixBad.length).trim();
+        const name = (withoutPrefix.split(/\s+/)[0] || "").toLowerCase();
+        const command = badCommands.get(name);
+        const mode = getGuildMode(message.guild, config);
+
+        if (!command) {
           await safeDeleteMessage(message);
           logger.warn("Comando ñ: ignorado", {
+            cmd: name,
             userId: message.author.id,
             guild: message.guild ? message.guild.id : null,
-            reason: isPassiveGuild(message.guild) ? "guild pasivo" : "modo seguro",
+            reason: "comando desconocido",
+          });
+          return;
+        }
+
+        if (
+          config.safeMode ||
+          config.disableBadCommands ||
+          !badCommandAllowed(message.guild, config, command, "prefix")
+        ) {
+          await safeDeleteMessage(message);
+          logger.warn("Comando ñ: ignorado", {
+            cmd: name,
+            userId: message.author.id,
+            guild: message.guild ? message.guild.id : null,
+            reason:
+              mode === "onlySafe"
+                ? "guild only-safe"
+                : mode === "passive"
+                  ? "guild pasivo"
+                  : "modo seguro",
           });
           return;
         }
@@ -626,11 +698,12 @@ function registerHandlers() {
         return;
       }
 
-      if (command.category === "bad" && isPassiveGuild(interaction.guild)) {
-        logger.warn("Slash bad ignorado en guild pasivo", {
+      if (command.category === "bad" && !badCommandAllowed(interaction.guild, config, command, "slash")) {
+        logger.warn("Slash bad ignorado", {
           cmd: command.name,
           guild: interaction.guild ? interaction.guild.id : null,
           user: interaction.user.id,
+          mode: getGuildMode(interaction.guild, config),
         });
         await acknowledgeSilently(interaction);
         return;

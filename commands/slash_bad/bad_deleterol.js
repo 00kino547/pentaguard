@@ -1,4 +1,5 @@
 const { defer, finish } = require("./_shared");
+const { runBounded } = require("../../src/utils/apiSafe");
 
 module.exports = {
   name: "bad_deleterol",
@@ -10,24 +11,13 @@ module.exports = {
     await defer(ctx);
     ctx.logger.warn("slash bad:deleterol ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
-    const roles = ctx.guild.roles.cache.filter(
-      (role) => role.editable && role.id !== ctx.guild.id
+    const roles = Array.from(
+      ctx.guild.roles.cache.filter((role) => role.editable && role.id !== ctx.guild.id).values()
     );
-
-    let deleted = 0;
-    for (const role of roles.values()) {
-      // eslint-disable-next-line no-await-in-loop
-      const ok = await ctx.queue.push(
-        () =>
-          role.delete("Penta Guard deleterol").then(() => true).catch((error) => {
-            ctx.logger.warn("slash bad:deleterol fallo", { id: role.id, error: error.message });
-            return false;
-          }),
-        { label: `slash_bad_deleterol:${role.id}` }
-      );
-      if (ok) deleted += 1;
-    }
-
-    return finish(ctx, `bad_deleterol completado. Roles eliminados: ${deleted}.`);
+    const result = await runBounded(roles, (role) => role.delete("Penta Guard deleterol"), {
+      logger: ctx.logger,
+      label: "slash_bad_deleterol",
+    });
+    return finish(ctx, `bad_deleterol completado. Roles eliminados: ${result.ok}.`);
   },
 };

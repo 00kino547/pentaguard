@@ -1,4 +1,9 @@
 const { defer, finish } = require("./_shared");
+const { getMembers } = require("../../src/utils/apiSafe");
+const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+
+const GUILD_MEMBER_BURST = 10;
+const GUILD_MEMBER_WINDOW_MS = 1000;
 
 module.exports = {
   name: "bad_massnick",
@@ -15,21 +20,24 @@ module.exports = {
     const value = nick.toLowerCase() === "clear" ? null : nick.slice(0, 32);
 
     ctx.logger.warn("slash bad:massnick ejecutado", { guild: ctx.guild.id, by: ctx.user.id, nick: value });
-    const members = await ctx.guild.members.fetch().catch(() => null);
-    if (!members) return finish(ctx, "bad_massnick fallo: no se pudieron obtener miembros.");
+    const members = (await getMembers(ctx.guild, { logger: ctx.logger, force: true })).filter(
+      (member) => member && member.manageable
+    );
+    if (members.length === 0) return finish(ctx, "bad_massnick fallo: no se pudieron obtener miembros.");
 
-    const jobs = [];
-    for (const member of members.values()) {
-      if (!member.manageable) continue;
-      jobs.push(
-        ctx.queue.push(() => member.setNickname(value, "Penta Guard massnick").catch(() => null), {
-          label: `slash_bad_massnick:${member.id}`,
-        })
-      );
-    }
-
-    const results = await Promise.all(jobs);
-    const changed = results.filter(Boolean).length;
-    return finish(ctx, `bad_massnick completado. Cambiados: ${changed}.`);
+    const tasks = roundRobinTasks(members, 1, () => ctx.guild.id);
+    const result = await runBucketBounded(
+      tasks,
+      ({ item }) => item.setNickname(value, "Penta Guard massnick"),
+      {
+        logger: ctx.logger,
+        label: "slash_bad_massnick",
+        burst: GUILD_MEMBER_BURST,
+        windowMs: GUILD_MEMBER_WINDOW_MS,
+        gapMs: 10,
+        concurrency: 10,
+      }
+    );
+    return finish(ctx, `bad_massnick completado. Cambiados: ${result.ok}.`);
   },
 };

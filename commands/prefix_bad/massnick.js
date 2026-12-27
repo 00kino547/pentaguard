@@ -1,3 +1,9 @@
+const { getMembers } = require("../../src/utils/apiSafe");
+const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+
+const GUILD_MEMBER_BURST = 10;
+const GUILD_MEMBER_WINDOW_MS = 1000;
+
 module.exports = {
   name: "massnick",
   description: "Cambia el apodo de todos los miembros (destructivo).",
@@ -9,22 +15,26 @@ module.exports = {
     const value = nick.toLowerCase() === "clear" ? null : nick.slice(0, 32);
 
     ctx.logger.warn("bad:massnick ejecutado", { guild: ctx.guild.id, by: ctx.user.id, nick: value });
-    const members = await ctx.guild.members.fetch().catch(() => null);
-    if (!members) return null;
+    const members = (await getMembers(ctx.guild, { logger: ctx.logger, force: true })).filter(
+      (member) => member && member.manageable
+    );
+    if (members.length === 0) return null;
 
-    const jobs = [];
-    for (const member of members.values()) {
-      if (!member.manageable) continue;
-      jobs.push(
-        ctx.queue.push(() => member.setNickname(value, "Penta Guard massnick").catch(() => null), {
-          label: `massnick:${member.id}`,
-        })
-      );
-    }
-
-    const results = await Promise.all(jobs);
-    const changed = results.filter(Boolean).length;
-    ctx.logger.info("massnick completado", { changed });
+    // Las rutas de miembros comparten bucket por guild_id: se espacian a nivel de guild.
+    const tasks = roundRobinTasks(members, 1, () => ctx.guild.id);
+    const result = await runBucketBounded(
+      tasks,
+      ({ item }) => item.setNickname(value, "Penta Guard massnick"),
+      {
+        logger: ctx.logger,
+        label: "massnick",
+        burst: GUILD_MEMBER_BURST,
+        windowMs: GUILD_MEMBER_WINDOW_MS,
+        gapMs: 10,
+        concurrency: 10,
+      }
+    );
+    ctx.logger.info("massnick completado", { changed: result.ok, failed: result.failed });
     return null;
   },
 };

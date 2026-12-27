@@ -1,4 +1,4 @@
-﻿const { pickMember } = require("../../src/utils/common");
+const { pickMember } = require("../../src/utils/common");
 
 module.exports = {
   name: "avatar",

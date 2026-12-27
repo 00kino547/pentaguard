@@ -1,4 +1,5 @@
-﻿const { pickMember, pickRole } = require("../../src/utils/common");
+const { safeRun } = require("../../src/utils/apiSafe");
+const { pickMember, pickRole } = require("../../src/utils/common");
 
 module.exports = {
   name: "role",
@@ -27,10 +28,12 @@ module.exports = {
 
     try {
       if (action === "add") {
-        await member.roles.add(role, `Role add por ${ctx.user.tag}`);
+        const ok = await safeRun(() => member.roles.add(role, `Role add por ${ctx.user.tag}`).then(() => true), { logger: ctx.logger, label: "prefix:role:add" });
+        if (!ok) return ctx.reply("No pude modificar roles.");
         return ctx.reply(`Rol agregado a ${member.user.tag}: ${role.name}`);
       }
-      await member.roles.remove(role, `Role remove por ${ctx.user.tag}`);
+      const ok = await safeRun(() => member.roles.remove(role, `Role remove por ${ctx.user.tag}`).then(() => true), { logger: ctx.logger, label: "prefix:role:remove" });
+      if (!ok) return ctx.reply("No pude modificar roles.");
       return ctx.reply(`Rol quitado a ${member.user.tag}: ${role.name}`);
     } catch (error) {
       ctx.logger.error("role fallo", { error: error.message });

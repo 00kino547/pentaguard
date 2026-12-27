@@ -1,4 +1,4 @@
-﻿module.exports = {
+module.exports = {
   name: "ping",
   aliases: ["latencia"],
   description: "Muestra la latencia del bot.",

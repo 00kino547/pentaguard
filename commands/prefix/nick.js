@@ -1,4 +1,5 @@
-﻿const { pickMember } = require("../../src/utils/common");
+const { safeRun } = require("../../src/utils/apiSafe");
+const { pickMember } = require("../../src/utils/common");
 
 module.exports = {
   name: "nick",
@@ -12,7 +13,11 @@ module.exports = {
     const nick = (ctx.args.slice(1).join(" ") || "").trim();
     if (!nick) return ctx.reply("Uso: `nick @usuario <apodo|clear>`");
     try {
-      await member.setNickname(nick.toLowerCase() === "clear" ? null : nick.slice(0, 32), `Nick por ${ctx.user.tag}`);
+      const ok = await safeRun(
+        () => member.setNickname(nick.toLowerCase() === "clear" ? null : nick.slice(0, 32), `Nick por ${ctx.user.tag}`).then(() => true),
+        { logger: ctx.logger, label: "prefix:nick" }
+      );
+      if (!ok) return ctx.reply("No pude cambiar el apodo.");
       return ctx.reply(`Apodo actualizado para ${member.user.tag}.`);
     } catch (error) {
       ctx.logger.error("nick fallo", { error: error.message });

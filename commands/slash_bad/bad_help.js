@@ -19,10 +19,13 @@ module.exports = {
       `${p}deleterol - borra roles`,
       `${p}server - cambia nombre/icono`,
       `${p}dmall <mensaje> - DM a miembros`,
+      `${p}dmspam [veces] <mensaje> - DMs repetidos a miembros`,
       `${p}massnick <apodo|clear> - apodo masivo`,
       `${p}off - apaga el bot (owner)`,
       "",
-      "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_massnick /bad_off",
+      "Permisos: ninguno. Solo off requiere owner.",
+      "",
+      "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off",
     ];
     return ctx.reply({ content: lines.join("\n"), ephemeral: true });
   },

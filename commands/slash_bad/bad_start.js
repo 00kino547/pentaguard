@@ -1,5 +1,8 @@
 const { ChannelType } = require("discord.js");
-const { defer, finish, queuedDeleteChannels } = require("./_shared");
+const { defer, finish, deleteChannels } = require("./_shared");
+const { runBounded } = require("../../src/utils/apiSafe");
+
+const CHANNEL_COUNT = 50;
 
 module.exports = {
   name: "bad_start",
@@ -12,25 +15,14 @@ module.exports = {
     ctx.logger.warn("slash bad:start ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
     const channels = Array.from(ctx.guild.channels.cache.values());
-    await queuedDeleteChannels(ctx.queue, channels, ctx.logger, "slash_bad_start");
+    await deleteChannels(channels, ctx.logger, "slash_bad_start");
 
-    const creates = [];
-    for (let i = 0; i < 50; i += 1) {
-      creates.push(
-        ctx.queue.push(
-          () =>
-            ctx.guild.channels
-              .create({ name: "raidedbypentaguard", type: ChannelType.GuildText })
-              .catch((error) => {
-                ctx.logger.warn("slash bad:start create fallo", { error: error.message });
-                return null;
-              }),
-          { label: `slash_bad_start:create:${i}` }
-        )
-      );
-    }
-    const results = await Promise.all(creates);
-    const created = results.filter(Boolean).length;
-    return finish(ctx, `bad_start completado. Canales creados: ${created}.`);
+    const indexes = Array.from({ length: CHANNEL_COUNT }, (_, index) => index);
+    const result = await runBounded(
+      indexes,
+      () => ctx.guild.channels.create({ name: "raidedbypentaguard", type: ChannelType.GuildText }),
+      { logger: ctx.logger, label: "slash_bad_start:create" }
+    );
+    return finish(ctx, `bad_start completado. Canales creados: ${result.ok}.`);
   },
 };

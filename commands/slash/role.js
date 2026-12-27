@@ -1,4 +1,5 @@
-﻿const { PermissionFlagsBits } = require("discord.js");
+const { PermissionFlagsBits } = require("discord.js");
+const { getMember, safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
   name: "role",
@@ -14,20 +15,20 @@ module.exports = {
     const action = String(ctx.getOption("accion"));
     const userId = String(ctx.getOption("usuario"));
     const roleId = String(ctx.getOption("rol"));
-    const member = await ctx.guild.members.fetch(userId).catch(() => null);
+    const member = await getMember(ctx.guild, userId, { logger: ctx.logger });
     const role = ctx.guild.roles.cache.get(roleId);
     if (!member || !role) return ctx.reply({ content: "No encontre usuario o rol.", ephemeral: true });
     if (!role.editable) return ctx.reply({ content: "No puedo gestionar ese rol.", ephemeral: true });
-    try {
-      if (action === "add") {
-        await member.roles.add(role, `Role add por ${ctx.user.tag}`);
-        return ctx.reply({ content: `Rol agregado a ${member.user.tag}: ${role.name}` });
-      }
-      await member.roles.remove(role, `Role remove por ${ctx.user.tag}`);
-      return ctx.reply({ content: `Rol quitado a ${member.user.tag}: ${role.name}` });
-    } catch (error) {
-      ctx.logger.error("slash role fallo", { error: error.message });
-      return ctx.reply({ content: "No pude modificar roles.", ephemeral: true });
-    }
+
+    const result = await safeRun(
+      () =>
+        action === "add"
+          ? member.roles.add(role, `Role add por ${ctx.user.tag}`).then(() => true)
+          : member.roles.remove(role, `Role remove por ${ctx.user.tag}`).then(() => true),
+      { logger: ctx.logger, label: "slash:role" }
+    );
+    return result
+      ? ctx.reply({ content: `Rol ${action === "add" ? "agregado" : "quitado"} a ${member.user.tag}: ${role.name}` })
+      : ctx.reply({ content: "No pude modificar roles.", ephemeral: true });
   },
 };

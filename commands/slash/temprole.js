@@ -1,5 +1,6 @@
 const { PermissionFlagsBits } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const { getMember, safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
   name: "temprole",
@@ -28,10 +29,13 @@ module.exports = {
       return ctx.reply({ content: t("invalidAmount"), ephemeral: true });
     }
 
-    const member = ctx.guild.members.cache.get(user.id) || (await ctx.guild.members.fetch(user.id).catch(() => null));
+    const member = await getMember(ctx.guild, user.id, { logger: ctx.logger });
     if (!member) return ctx.reply({ content: t("notFound"), ephemeral: true });
 
-    await member.roles.add(role, `temprole por ${ctx.user.tag}`).catch(() => null);
+    await safeRun(() => member.roles.add(role, `temprole por ${ctx.user.tag}`), {
+      logger: ctx.logger,
+      label: "slash:temprole",
+    });
 
     const until = Date.now() + Math.floor(minutos * 60_000);
     ctx.store.addTempRole(ctx.guild.id, {

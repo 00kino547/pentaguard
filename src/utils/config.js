@@ -38,6 +38,8 @@ const config = {
   ),
   guildId: process.env.GUILD_ID || "",
   passiveGuildIds: parseIdList(process.env.PASSIVE_GUILD_IDS || []),
+  onlySafeGuildIds: parseIdList(process.env.ONLY_SAFE_GUILD_IDS || []),
+  rb3GuardId: process.env.RB3_GUARD_ID || "817892729173311549",
   activity: process.env.BOT_ACTIVITY || "La seguridad de tu servidor",
   logLevel: process.env.LOG_LEVEL || "info",
   language: process.env.LANGUAGE || "es",
@@ -84,5 +86,6 @@ const config = {
 
 config.ownerSet = new Set(config.ownerIds);
 config.passiveGuildSet = new Set(config.passiveGuildIds);
+config.onlySafeGuildSet = new Set(config.onlySafeGuildIds);
 
 module.exports = config;

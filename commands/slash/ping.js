@@ -1,4 +1,4 @@
-﻿const { EmbedBuilder, PermissionFlagsBits, ChannelType } = require("discord.js");
+const { EmbedBuilder, PermissionFlagsBits, ChannelType } = require("discord.js");
 const { formatDuration } = require("../../src/utils/common");
 
 module.exports = {

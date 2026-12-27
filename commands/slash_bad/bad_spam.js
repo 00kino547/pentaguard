@@ -1,4 +1,6 @@
-const { RAID_TEXT, defer, finish, getTextChannels, sendMany } = require("./_shared");
+const { RAID_TEXT, defer, finish, getTextChannels, spamChannels } = require("./_shared");
+
+const MESSAGES_PER_CHANNEL = 10;
 
 module.exports = {
   name: "bad_spam",
@@ -11,8 +13,12 @@ module.exports = {
     ctx.logger.warn("slash bad:spam ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
     const channels = getTextChannels(ctx.guild);
-    await Promise.all(channels.map((channel) => sendMany(ctx.queue, channel, RAID_TEXT, 10, "slash_bad_spam")));
+    if (channels.length === 0) return finish(ctx, "bad_spam: sin canales de texto.");
 
-    return finish(ctx, `bad_spam completado. Canales: ${channels.length}.`);
+    const result = await spamChannels(channels, RAID_TEXT, MESSAGES_PER_CHANNEL, "slash_bad_spam", ctx.logger);
+    return finish(
+      ctx,
+      `bad_spam completado. Canales: ${channels.length}. Enviados: ${result.ok}. Fallidos: ${result.failed}.`
+    );
   },
 };
