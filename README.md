@@ -81,12 +81,29 @@ docker compose up -d --build
 ```
 
 ## Comandos seguros (`!` y `/`)
-- Utilidad: `help`, `ping`, `uptime`, `botinfo`, `serverinfo`, `userinfo`, `avatar`, `membercount`, `health`, `queue`, `invite`
+- Utilidad: `help`, `ping`, `uptime`, `botinfo`, `serverinfo`, `userinfo`, `avatar`, `membercount`, `invites`, `invitetracker`, `health`, `queue`, `invite`
 - Moderación: `say`, `purge`, `kick`, `ban`, `unban`, `slowmode`, `lock`, `unlock`, `role`, `nick`, `warn`, `warnings`, `clearwarnings`, `temprole`
 - Sistema: `backup`, `restore`, `ticket`, `report`, `poll`, `remind`, `automod`, `automodkeyword`, `automodlist`, `dryrun`, `setreportchannel`, `invite`
 
+### Invite tracker (safe, por guild)
+- Funciona en cualquier guild (incluidos `PASSIVE_GUILD_IDS` y `ONLY_SAFE_GUILD_IDS`) cuando está activado en ese servidor. Por defecto viene desactivado por guild.
+- Permiso para configurarlo: `MANAGE_GUILD` (`Gestionar servidor`), igual que `/automod`. Los owners tienen bypass.
+- Consultas públicas (cualquier miembro del servidor):
+  - `!invites [@usuario|ID]` / `/invites [usuario]`: usos, bajas, netas y quién invitó a ese miembro.
+  - `!invites top` / `/invites top:true`: ranking top 10 de invitadores.
+- Configuración:
+  - `!invitetracker on [#canal]` / `!invitetracker off`
+  - `!invitetracker channel #canal` (o ID; `channel off` quita el canal)
+  - `!invitetracker status` / `!invitetracker reset`
+  - `/invitetracker config enabled:true [channel:#canal]`
+  - `/invitetracker channel [canal]` (vacío quita el canal) · `/invitetracker status` · `/invitetracker reset`
+- Logs de entrada/salida: se publican como embed en el canal configurado con código usado, inviter y usos/netas. No van a `AUDIT_CHANNEL_ID` (ese canal solo recibe acciones de auditoría como cambios de config).
+- Requisitos técnicos: intent `GuildInvites` (no privilegiado, ya incluido en los intents del bot) y permiso de bot **Gestionar servidor** (`ManageGuild`) para llamar a `guild.invites.fetch()`. Si falta `ManageGuild`, el tracker sigue activo pero marca origen como desconocido y avisa en consola.
+
 ### Permisos
 - `/backup` y `/restore`: solo owners.
+- `!invites` / `/invites`: sin permisos especiales, cualquiera en el servidor.
+- `!invitetracker` / `/invitetracker`: requieren `MANAGE_GUILD`.
 - `/invite`: muestra link de invitación con scopes y permisos.
 - `/setreportchannel`: lo configura quien tenga `MANAGE_GUILD` en ese servidor.
 - `/automod*`: requieren `MANAGE_GUILD`.
@@ -196,12 +213,25 @@ npm test
 
 ## Blacklist global (solo user IDs)
 
-Opciones en .env:
+Opciones en `.env`:
 
-- BLACKLIST_REMOTE_ENABLED=false (recomendado): offline, solo archivo local. Sin conexión externa.
-- BLACKLIST_REMOTE_ENABLED=true: descarga URL principal y fallback GitHub; cada descarga actualiza el archivo local.
+- `BLACKLIST_REMOTE_ENABLED=true` (default/recomendado): consulta URL principal y, si falla, fallback de GitHub.
+- `BLACKLIST_REMOTE_ENABLED=false`: offline, solo archivo local. Sin conexión externa.
 - La lista solo acepta user IDs de Discord (17-20 dígitos). Lo demás se ignora.
 - Si el usuario está blacklisteado: se bloquean sus comandos y se le responde que contacte con soporte.
-- BLACKLIST_BAN_ENABLED=true: además intenta banearlo en el guild.
-- En comandos ñ:* o /bad_*: intenta banearlo directamente aunque BLACKLIST_BAN_ENABLED=false.
-- URLs/archivo/timeout/contacto configurables por .env (ver .env.example).
+- `BLACKLIST_BAN_ENABLED=true`: además intenta banearlo en el guild.
+- En comandos `ñ:*` o `/bad_*`: intenta banearlo directamente aunque `BLACKLIST_BAN_ENABLED=false`.
+
+### Verificación por hash, ETag y commits de GitHub
+
+- **Hashes SHA-256 dobles**: calcula hash del contenido (`contentHash`, normalizando `\r\n`) y hash del conjunto de user IDs ordenados (`idsHash`).
+- **ETag / If-None-Match y Last-Modified**: si el servidor responde `304 Not Modified` y el hash del archivo local coincide con el guardado, lo marca `not-modified` (actualizado, sin cambios). **No** lo trata como fallo, no llama al fallback y no reescribe el archivo.
+- **Hash coincide en 200**: si descarga y el hash coincide con lo que ya tiene en local, no reescribe el archivo en disco (conserva `mtime`) y loguea `hash-match` / `ids-match`.
+- **Para URLs de GitHub (`BLACKLIST_COMMIT_CHECK=true` por defecto)**:
+  - Consulta `api.github.com/.../commits?path=...` (con ETag propio) para obtener el SHA del último commit que tocó la lista.
+  - Si el commit y los hashes locales coinciden (`commit-match`), no descarga raw de nuevo y da por verificado que está al día.
+  - Si hay commit nuevo (`commit-updated`), baja el raw **pineado al SHA exacto del commit** (`raw.githubusercontent.com/<owner>/<repo>/<commitSha>/<path>`), evitando la caché CDN de `refs/heads/main` que puede servir versiones viejas durante minutos.
+  - **Protección anti-CDN stale**: si la API de GitHub da rate-limit/cae y el raw de `main` devuelve algo distinto del último commit ya verificado, conserva el commit verificado local (`verified-local-kept`) en vez de degradar la lista con una copia cacheada vieja. Se reintenta solo en el siguiente refresh.
+- **Protección contra respuestas basura**: si la URL devuelve HTML (página de error/proxy), vacío o 0 user IDs válidos, lo rechaza como fallo de descarga y **no sobrescribe** el archivo local ni borra los IDs en memoria. Si todos los remotos fallan, mantiene la lista anterior y/o archivo local (`local-fallback`).
+- **Metadata local**: se guarda en `data/blacklist-global-bot.txt.meta.json` (`BLACKLIST_META_FILE` para cambiarlo; está bajo `data/` ignorado por git). Guarda hashes, ETags y último commit SHA para auto-reparar el archivo local si alguien lo edita a mano.
+- En consola/audit log el arranque muestra `Blacklist refrescada` con `status`, `hashMatch`, `commitSha` e `ids`.

@@ -96,6 +96,14 @@ class JsonStore {
     }
     if (!Array.isArray(g.automod.keywords)) g.automod.keywords = [];
     if (g.reportChannelId === undefined) g.reportChannelId = "";
+    if (!g.inviteTracker || typeof g.inviteTracker !== "object") {
+      g.inviteTracker = { enabled: false, channelId: "", stats: {}, invited: {} };
+    }
+    const it = g.inviteTracker;
+    if (typeof it.enabled !== "boolean") it.enabled = false;
+    if (typeof it.channelId !== "string") it.channelId = it.channelId ? String(it.channelId) : "";
+    if (!it.stats || typeof it.stats !== "object" || Array.isArray(it.stats)) it.stats = {};
+    if (!it.invited || typeof it.invited !== "object" || Array.isArray(it.invited)) it.invited = {};
     return g;
   }
 
@@ -334,6 +342,145 @@ class JsonStore {
     return g.automod;
   }
 
+  getInviteTracker(guildId) {
+    return this._ensureGuild(guildId).inviteTracker;
+  }
+
+  setInviteTracker(guildId, patch = {}) {
+    const g = this._ensureGuild(guildId);
+    const current = g.inviteTracker;
+    if (patch.enabled !== undefined) current.enabled = Boolean(patch.enabled);
+    if (patch.channelId !== undefined) {
+      current.channelId = patch.channelId ? String(patch.channelId) : "";
+    }
+    current.updatedAt = Date.now();
+    this.saveSoon();
+    return current;
+  }
+
+  getInviteStats(guildId, userId) {
+    const it = this._ensureGuild(guildId).inviteTracker;
+    const entry = it.stats[String(userId)];
+    const uses = Math.max(0, Number(entry && entry.uses) || 0);
+    const leaves = Math.max(0, Number(entry && entry.leaves) || 0);
+    return {
+      userId: String(userId),
+      uses,
+      leaves,
+      net: uses - leaves,
+      tag: entry && entry.tag ? String(entry.tag) : null,
+      updatedAt: entry && entry.updatedAt ? Number(entry.updatedAt) : null,
+    };
+  }
+
+  getInvitedBy(guildId, memberId) {
+    const it = this._ensureGuild(guildId).inviteTracker;
+    return it.invited[String(memberId)] || null;
+  }
+
+  recordInviteJoin(guildId, entry = {}, now = Date.now()) {
+    const MAX_TRACKED_INVITED = 10000;
+    const it = this._ensureGuild(guildId).inviteTracker;
+    const memberId = String(entry.memberId || "");
+    if (!memberId) return null;
+
+    const inviterId = entry.inviterId ? String(entry.inviterId) : null;
+    const ts = Number(entry.ts) || now;
+    const record = {
+      memberId,
+      inviterId,
+      code: entry.code ? String(entry.code) : null,
+      uses: entry.uses !== undefined && entry.uses !== null ? Number(entry.uses) : null,
+      reason: entry.reason || (inviterId ? "invite" : "unknown"),
+      ts,
+      left: false,
+      leftAt: null,
+    };
+    it.invited[memberId] = record;
+
+    if (inviterId) {
+      const prev = it.stats[inviterId] || { uses: 0, leaves: 0 };
+      const uses = Math.max(0, Number(prev.uses) || 0) + 1;
+      const leaves = Math.max(0, Number(prev.leaves) || 0);
+      it.stats[inviterId] = {
+        uses,
+        leaves,
+        tag: entry.inviterTag ? String(entry.inviterTag) : prev.tag || null,
+        updatedAt: ts,
+      };
+    }
+
+    const keys = Object.keys(it.invited);
+    if (keys.length > MAX_TRACKED_INVITED) {
+      const sorted = keys
+        .map((k) => it.invited[k])
+        .sort((a, b) => {
+          if (Boolean(a.left) !== Boolean(b.left)) return a.left ? -1 : 1;
+          return Number(a.ts || 0) - Number(b.ts || 0);
+        });
+      const removeCount = keys.length - MAX_TRACKED_INVITED;
+      for (let i = 0; i < removeCount; i++) {
+        delete it.invited[sorted[i].memberId];
+      }
+    }
+
+    this.saveSoon();
+    const stats = inviterId ? this.getInviteStats(guildId, inviterId) : null;
+    return { record, stats };
+  }
+
+  recordInviteLeave(guildId, memberId, now = Date.now()) {
+    const it = this._ensureGuild(guildId).inviteTracker;
+    const record = it.invited[String(memberId)];
+    const ts = Number(now) || Date.now();
+    if (!record) {
+      return { record: null, stats: null, counted: false };
+    }
+    if (record.left) {
+      const stats = record.inviterId ? this.getInviteStats(guildId, record.inviterId) : null;
+      return { record, stats, counted: false };
+    }
+    record.left = true;
+    record.leftAt = ts;
+
+    let stats = null;
+    if (record.inviterId) {
+      const prev = it.stats[record.inviterId] || { uses: 0, leaves: 0 };
+      it.stats[record.inviterId] = {
+        ...prev,
+        uses: Math.max(0, Number(prev.uses) || 0),
+        leaves: Math.max(0, Number(prev.leaves) || 0) + 1,
+        updatedAt: ts,
+      };
+      stats = this.getInviteStats(guildId, record.inviterId);
+    }
+    this.saveSoon();
+    return { record, stats, counted: true };
+  }
+
+  getInviteLeaderboard(guildId, limit = 10) {
+    const it = this._ensureGuild(guildId).inviteTracker;
+    const max = Math.max(1, Math.min(50, Number(limit) || 10));
+    return Object.entries(it.stats)
+      .map(([userId, entry]) => {
+        const uses = Math.max(0, Number(entry && entry.uses) || 0);
+        const leaves = Math.max(0, Number(entry && entry.leaves) || 0);
+        return { userId, uses, leaves, net: uses - leaves, tag: entry && entry.tag ? entry.tag : null };
+      })
+      .filter((row) => row.uses > 0)
+      .sort((a, b) => b.net - a.net || b.uses - a.uses)
+      .slice(0, max);
+  }
+
+  resetInviteTracker(guildId) {
+    const it = this._ensureGuild(guildId).inviteTracker;
+    it.stats = {};
+    it.invited = {};
+    it.updatedAt = Date.now();
+    this.saveSoon();
+    return it;
+  }
+
   getCooldown(userId, key) {
     const u = this._ensureUser(userId);
     return Number(u.cooldowns[key] || 0);
@@ -404,6 +551,16 @@ class JsonStore {
         changed = true;
       }
 
+      if (guild.inviteTracker && typeof guild.inviteTracker === "object" && guild.inviteTracker.invited) {
+        const cutoff30d = now - Math.max(retentionMs, 30 * 24 * 60 * 60 * 1000);
+        for (const [memberId, record] of Object.entries(guild.inviteTracker.invited)) {
+          if (record && record.left && Number(record.leftAt || record.ts || 0) < cutoff30d) {
+            delete guild.inviteTracker.invited[memberId];
+            changed = true;
+          }
+        }
+      }
+
       const empty = GUILD_ARRAY_KEYS.every(
         (key) => Array.isArray(guild[key]) && guild[key].length === 0
       );
@@ -411,7 +568,16 @@ class JsonStore {
         guild.automod &&
         (guild.automod.enabled || (Array.isArray(guild.automod.keywords) && guild.automod.keywords.length > 0));
       const channelsConfigured = Boolean(guild.reportChannelId);
-      if (empty && !automodConfigured && !channelsConfigured) {
+      const it = guild.inviteTracker;
+      const inviteTrackerConfigured = Boolean(
+        it &&
+          typeof it === "object" &&
+          (it.enabled ||
+            it.channelId ||
+            (it.stats && Object.keys(it.stats).length > 0) ||
+            (it.invited && Object.keys(it.invited).length > 0))
+      );
+      if (empty && !automodConfigured && !channelsConfigured && !inviteTrackerConfigured) {
         delete this.data.guilds[guildId];
         changed = true;
       }

@@ -29,9 +29,10 @@ const {
 } = require("./src/utils/intents");
 const { ask, wantsContinue } = require("./src/utils/prompt");
 const { t } = require("./src/utils/i18n");
-const { getUser, getMember, safeRun } = require("./src/utils/apiSafe");
+const { getUser, getMember, safeRun, runBounded } = require("./src/utils/apiSafe");
 const { handleRb3Guard } = require("./src/utils/rb3Guard");
 const { createBlacklistManager } = require("./src/utils/blacklist");
+const { createInviteTracker } = require("./src/utils/inviteTracker");
 const { startPanel } = require("./web/panel");
 
 const logger = createLogger({ level: config.logLevel });
@@ -39,6 +40,7 @@ const store = new JsonStore({ dir: config.dataDir, fileName: config.dbFile });
 const cooldowns = createCooldownManager(store);
 const rateLimiter = createRateLimiter(store, config.userRateLimit);
 const blacklist = createBlacklistManager({ config, logger });
+const inviteTracker = createInviteTracker({ store, logger });
 // discord.js REST ya gestiona buckets/429; no metemos freno global artificial.
 const queue = new TaskQueue({ concurrency: 0, logger });
 
@@ -47,6 +49,7 @@ const REQUESTED_INTENTS = [
   "GuildMessages",
   "MessageContent",
   "GuildMembers",
+  "GuildInvites",
   "DirectMessages",
 ];
 
@@ -181,6 +184,7 @@ function buildMessageContext(message, command, args) {
     logger,
     queue,
     store,
+    inviteTracker,
     safeCommands,
     badCommands,
     slashCommands,
@@ -242,6 +246,7 @@ function buildSlashContext(interaction, command) {
     logger,
     queue,
     store,
+    inviteTracker,
     safeCommands,
     badCommands,
     slashCommands,
@@ -546,6 +551,9 @@ function registerHandlers() {
       logger.info("Blacklist refrescada", {
         ok: Boolean(result.ok),
         source: result.source,
+        status: result.status || null,
+        hashMatch: result.hashMatch !== undefined ? result.hashMatch : null,
+        commitSha: result.commitSha || null,
         ids: blacklist.size,
       });
     }).catch(() => null);
@@ -562,6 +570,22 @@ function registerHandlers() {
     for (const guild of client.guilds.cache.values()) {
       handleRb3Guard({ guild, config, logger, store }).catch((error) => {
         logger.warn("RB3 Guard check fallo", { guild: guild.id, error: error.message });
+      });
+    }
+
+    const inviteWarmGuilds = [];
+    for (const guild of client.guilds.cache.values()) {
+      if (store.getInviteTracker(guild.id).enabled) inviteWarmGuilds.push(guild);
+    }
+    if (inviteWarmGuilds.length > 0 && activeIntentNames.includes("GuildInvites")) {
+      runBounded(inviteWarmGuilds, (guild) => inviteTracker.syncGuild(guild), {
+        concurrency: 3,
+        gapMs: 100,
+        timeoutMs: 15_000,
+        logger,
+        label: "inviteTracker:warm",
+      }).catch((error) => {
+        logger.warn("Warmup de invite tracker fallo", { error: error.message });
       });
     }
 
@@ -633,6 +657,36 @@ function registerHandlers() {
     handleRb3Guard({ guild: member.guild, config, logger, store }).catch((error) => {
       logger.warn("RB3 Guard check fallo", { guild: member.guild.id, error: error.message });
     });
+  });
+
+  client.on(Events.GuildMemberAdd, (member) => {
+    inviteTracker.onMemberAdd(member).catch((error) => {
+      logger.warn("inviteTracker memberAdd fallo", { error: error.message });
+    });
+  });
+
+  client.on(Events.GuildMemberRemove, (member) => {
+    inviteTracker.onMemberRemove(member).catch((error) => {
+      logger.warn("inviteTracker memberRemove fallo", { error: error.message });
+    });
+  });
+
+  client.on(Events.InviteCreate, (invite) => {
+    inviteTracker.onInviteCreate(invite);
+  });
+
+  client.on(Events.InviteDelete, (invite) => {
+    inviteTracker.onInviteDelete(invite);
+  });
+
+  client.on(Events.GuildCreate, (guild) => {
+    if (guild && store.getInviteTracker(guild.id).enabled) {
+      inviteTracker.syncGuild(guild).catch(() => null);
+    }
+  });
+
+  client.on(Events.GuildDelete, (guild) => {
+    if (guild) inviteTracker.dropGuild(guild.id);
   });
 
   client.on(Events.MessageCreate, async (message) => {

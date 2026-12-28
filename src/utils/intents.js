@@ -172,6 +172,12 @@ function commandAvailability(activeIntentNames, options = {}) {
     unavailable.push("Presencias: no disponibles (no se usan actualmente)");
   }
 
+  if (active.has("GuildInvites")) {
+    available.push("GuildInvites: disponible (invite tracker de entradas)");
+  } else {
+    unavailable.push("GuildInvites: no disponible (invite tracker limitado a sincronizaciones por fetch)");
+  }
+
   return { available, unavailable };
 }
 

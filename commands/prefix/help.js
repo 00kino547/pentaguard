@@ -23,6 +23,8 @@ module.exports = {
             `\`${prefix}userinfo [@usuario]\` / \`/userinfo\``,
             `\`${prefix}avatar [@usuario]\` / \`/avatar\``,
             `\`${prefix}membercount\` / \`/membercount\``,
+            `\`${prefix}invites [@usuario|top]\` / \`/invites\``,
+            `\`${prefix}invitetracker\` / \`/invitetracker\` (MANAGE_GUILD)`,
             `\`${prefix}health\` / \`/health\``,
             "`/queue`",
           ].join("\n"),

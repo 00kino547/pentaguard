@@ -68,6 +68,8 @@ const config = {
       process.env.BLACKLIST_FALLBACK_URL ||
       "https://github.com/00kino547/pentaguard/raw/refs/heads/main/blacklist-global-bot.txt",
     file: process.env.BLACKLIST_FILE || "data/blacklist-global-bot.txt",
+    metaFile: process.env.BLACKLIST_META_FILE || "",
+    commitCheck: parseBool(process.env.BLACKLIST_COMMIT_CHECK, true),
     refreshMs: Math.max(60_000, parseIntSafe(process.env.BLACKLIST_REFRESH_MS, 10 * 60 * 1000)),
     timeoutMs: Math.max(1000, parseIntSafe(process.env.BLACKLIST_TIMEOUT_MS, 8000)),
     // true: banea en guild al detectar usuario blacklisteado. false: solo bloquea comandos.

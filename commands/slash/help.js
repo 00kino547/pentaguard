@@ -13,7 +13,7 @@ module.exports = {
           name: "Utilidad",
           value: [
             "/ping", "/help", "/uptime", "/botinfo", "/serverinfo", "/userinfo",
-            "/avatar", "/membercount", "/health", "/queue", "/invite",
+            "/avatar", "/membercount", "/invites", "/invitetracker", "/health", "/queue", "/invite",
           ].join(", "),
         },
         {
