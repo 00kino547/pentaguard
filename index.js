@@ -544,17 +544,16 @@ function registerHandlers() {
       ids: blacklist.size,
       remote: Boolean(config.blacklist.remoteEnabled),
       banEnabled: Boolean(config.blacklist.banEnabled),
-      file: blacklist.filePath,
     });
     Promise.resolve(blInit).then((result) => {
       if (!result) return;
-      logger.info("Blacklist refrescada", {
+      const level = !result.ok ? "warn" : result.unchanged ? "debug" : "info";
+      const log = logger && typeof logger[level] === "function" ? logger[level].bind(logger) : logger.info.bind(logger);
+      log("Blacklist refrescada", {
         ok: Boolean(result.ok),
         source: result.source,
         status: result.status || null,
-        hashMatch: result.hashMatch !== undefined ? result.hashMatch : null,
-        commitSha: result.commitSha || null,
-        ids: blacklist.size,
+        count: blacklist.size,
       });
     }).catch(() => null);
 

@@ -85,6 +85,8 @@ test("modo remoto descarga, actualiza archivo local y usa fallback", async () =>
     assert.equal(bl.isBlacklisted("11111111111111111"), true);
     const saved = fs.readFileSync(file, "utf8");
     assert.match(saved, /11111111111111111/);
+    assert.ok(Array.isArray(res.fallbackFrom));
+    assert.equal(res.fallbackFrom.length, 1);
   } finally {
     global.fetch = originalFetch;
   }

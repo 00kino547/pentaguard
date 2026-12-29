@@ -260,8 +260,8 @@ function createBlacklistManager(options = {}) {
       if (!sha) throw new Error("respuesta de commits GitHub sin sha válido");
       return { commitSha: sha, viaApi: true, commitEtag: res.etag || null };
     } catch (error) {
-      if (logger && typeof logger.warn === "function") {
-        logger.warn("[blacklist] GitHub commits API no disponible (rate limit/red); sigo con raw + hash", {
+      if (logger && typeof logger.debug === "function") {
+        logger.debug("[blacklist] commits API no disponible, uso raw+hash", {
           error: error.message,
         });
       }
@@ -289,11 +289,10 @@ function createBlacklistManager(options = {}) {
       if (commitSha && srcMeta.commitSha === commitSha && localMatchesMeta(localInfo, srcMeta)) {
         ids = localInfo.ids;
         updateSourceMeta(url, { commitSha, commitEtag });
-        if (logger && typeof logger.info === "function") {
-          logger.info("[blacklist] commit y hash coinciden con local (sin cambios)", {
+        if (logger && typeof logger.debug === "function") {
+          logger.debug("[blacklist] sin cambios (commit+hash)", {
             source: url,
             commitSha,
-            contentHash: srcMeta.localContentHash,
             count: ids.size,
           });
         }
@@ -323,6 +322,7 @@ function createBlacklistManager(options = {}) {
     urlsToTry.push(url);
 
     let lastError = null;
+    const attemptErrors = [];
     for (let i = 0; i < urlsToTry.length; i++) {
       const fetchUrl = urlsToTry[i];
       // Segunda URL (fallback raw original) sin condicionales para forzar contenido fresco.
@@ -343,11 +343,12 @@ function createBlacklistManager(options = {}) {
             commitSha: commitSha || srcMeta.commitSha || null,
             commitEtag,
           });
-          if (logger && typeof logger.info === "function") {
-            logger.info("[blacklist] 304 Not Modified (hash local coincide, actualizado)", {
+          if (logger && typeof logger.debug === "function") {
+            logger.debug("[blacklist] sin cambios (304)", {
               source: fetchUrl,
+              status: "not-modified",
               count: ids.size,
-              contentHash: currentLocal.contentHash,
+              commitSha: commitSha || srcMeta.commitSha || null,
             });
           }
           return {
@@ -445,14 +446,21 @@ function createBlacklistManager(options = {}) {
           ? (hashMatchLocal ? "hash-match" : "ids-match")
           : (commitSha && srcMeta.commitSha && srcMeta.commitSha !== commitSha ? "commit-updated" : "updated");
 
-        if (logger && typeof logger.info === "function") {
-          logger.info(unchanged ? "[blacklist] hash coincide (lista al día)" : "[blacklist] lista actualizada", {
+        if (unchanged) {
+          if (logger && typeof logger.debug === "function") {
+            logger.debug("[blacklist] sin cambios", {
+              source: fetchUrl,
+              status,
+              count: ids.size,
+              commitSha: effectiveCommitSha || undefined,
+            });
+          }
+        } else if (logger && typeof logger.info === "function") {
+          logger.info("[blacklist] lista actualizada", {
             source: fetchUrl,
             status,
             count: ids.size,
-            contentHash: hashes.contentHash,
-            commitSha: effectiveCommitSha,
-            persisted,
+            commitSha: effectiveCommitSha || undefined,
           });
         }
 
@@ -469,11 +477,16 @@ function createBlacklistManager(options = {}) {
         };
       } catch (error) {
         lastError = error;
-        logger.warn("[blacklist] fallo al descargar lista", { url: fetchUrl, error: error.message });
+        attemptErrors.push({ url: fetchUrl, error: error.message });
+        if (logger && typeof logger.debug === "function") {
+          logger.debug("[blacklist] intento de descarga falló", { url: fetchUrl, error: error.message });
+        }
       }
     }
 
-    throw lastError || new Error("no se pudo descargar blacklist");
+    const err = lastError || new Error("no se pudo descargar blacklist");
+    err.attempts = attemptErrors;
+    throw err;
   }
 
   async function refresh() {
@@ -493,11 +506,19 @@ function createBlacklistManager(options = {}) {
       }
 
       const attempts = [primaryUrl, fallbackUrl].filter(Boolean);
-      for (const url of attempts) {
+      const failedSources = [];
+      for (let i = 0; i < attempts.length; i++) {
+        const url = attempts[i];
         try {
-          return await fetchRemoteFromUrl(url);
+          const result = await fetchRemoteFromUrl(url);
+          if (failedSources.length > 0) result.fallbackFrom = failedSources;
+          return result;
         } catch (error) {
-          logger.warn("[blacklist] fuente descartada", { url, error: error.message });
+          failedSources.push({
+            url,
+            error: error.message,
+            attempts: Array.isArray(error.attempts) ? error.attempts : undefined,
+          });
         }
       }
 
@@ -507,9 +528,10 @@ function createBlacklistManager(options = {}) {
         ids = local.ids;
       }
       const localHash = local ? local.contentHash : null;
-      if (logger && typeof logger.info === "function") {
-        logger.info("[blacklist] usando archivo local (remotos fallaron)", {
+      if (logger && typeof logger.warn === "function") {
+        logger.warn("[blacklist] no se pudo actualizar desde remoto; usando archivo local", {
           source: "local-fallback",
+          failed: failedSources,
           count: ids.size,
           file: filePath,
           contentHash: localHash,
@@ -523,6 +545,7 @@ function createBlacklistManager(options = {}) {
         unchanged: true,
         hashMatch: keptPrevious ? null : true,
         contentHash: localHash,
+        failed: failedSources,
         count: ids.size,
       };
     })().finally(() => {
