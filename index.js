@@ -102,7 +102,7 @@ const badSlash = badSlashAllowed
 const slashCommands = new Collection([...safeSlash.commands, ...badSlash.commands]);
 const slashDefinitions = [...safeSlash.definitions, ...badSlash.definitions];
 
-logger.info("Slash bad commands", {
+logger.debug("Slash bad commands", {
   enabled: badSlashEnabled,
   registered: badSlash.definitions.length,
   userInstall: badSlash.definitions.filter((d) => Array.isArray(d.integration_types) && d.integration_types.includes(1)).length,
@@ -219,10 +219,19 @@ function cleanInteractionPayload(payload, allowEphemeral) {
 }
 
 async function replyInteraction(interaction, payload) {
-  if (interaction.deferred) {
-    return interaction.editReply(cleanInteractionPayload(payload, false));
+  // discord.js deja interaction.deferred=true tras editReply; sin mirar replied, cada ctx.reply pisa el anterior.
+  if (interaction.deferred && !interaction.replied) {
+    const editData = cleanInteractionPayload(payload, false);
+    // Discord no permite cambiar flags EPHEMERAL en PATCH original; ya quedo fijado en deferReply.
+    delete editData.flags;
+    try {
+      return await interaction.editReply(editData);
+    } catch (error) {
+      logger.debug("editReply fallo; usando followUp", { error: error.message });
+      return interaction.followUp(cleanInteractionPayload(payload, true));
+    }
   }
-  if (interaction.replied) {
+  if (interaction.deferred || interaction.replied) {
     return interaction.followUp(cleanInteractionPayload(payload, true));
   }
   return interaction.reply(cleanInteractionPayload(payload, true));
@@ -487,10 +496,17 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
   if (bl.blocked) {
     if (isBad) await ctx.safeDelete();
     if (isBad) {
-      // bad command: intentar DM discreto; si no, no spamear canal
-      await safeRun(() => ctx.user.send(bl.message), { logger, label: "blacklist:dm" });
+      // bad command: DM discreto con embed; si no, no spamear canal
+      const dmEmbed = visuals.makeEmbed(ctx, {
+        kind: "danger",
+        title: visuals.TITLES.denied || "Acceso denegado",
+        description: bl.message,
+        banner: true,
+        thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+      });
+      await safeRun(() => ctx.user.send({ embeds: [dmEmbed] }), { logger, label: "blacklist:dm" });
     } else {
-      await ctx.reply(bl.message);
+      await ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, bl.message));
     }
     return true;
   }
@@ -499,13 +515,13 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
   if (!allowed.ok) {
     if (isBad) {
       await ctx.safeDelete();
-      logger.warn("Comando ñ: denegado", {
+      logger.debug("Comando ñ: denegado", {
         cmd: command.name,
         userId: message.author.id,
         reason: allowed.reason,
       });
     } else {
-      await ctx.reply(allowed.reason);
+      await ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, allowed.reason));
     }
     return true;
   }
@@ -514,18 +530,18 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
   if (!limits.ok) {
     if (isBad) {
       await ctx.safeDelete();
-      logger.warn("Comando ñ: limitado", {
+      logger.debug("Comando ñ: limitado", {
         cmd: command.name,
         userId: message.author.id,
         reason: limits.reason,
       });
     } else {
-      await ctx.reply(limits.reason);
+      await ctx.reply(visuals.deny(ctx, "Limite de uso", limits.reason));
     }
     return true;
   }
 
-  logger.info("Comando prefijo", {
+  logger.debug("Comando prefijo", {
     cmd: command.name,
     prefix,
     user: message.author.tag,
@@ -551,7 +567,7 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
       stack: error.stack,
     });
     if (!isBad) {
-      await ctx.reply("Ocurrio un error ejecutando el comando.");
+      await ctx.reply(visuals.fail(ctx, visuals.TITLES.error, t("error")));
     }
   }
   return true;
@@ -587,17 +603,20 @@ function registerHandlers() {
     const guildLabel = guild ? `${guild.name} (${guildId})` : String(guildId || "?");
 
     const fields = strings.ui.auditFields;
-    const embed = new EmbedBuilder()
-      .setTitle(strings.ui.auditTitle)
-      .setColor(0x95a5a6)
-      .addFields(
-        { name: fields.type, value: String(entry.type || "unknown"), inline: true },
-        { name: fields.user, value: String(entry.byTag || entry.by || "?"), inline: true },
-        { name: fields.source, value: String(entry.source || "system"), inline: true },
-        { name: fields.server, value: guildLabel.slice(0, 256), inline: false },
-        { name: fields.detail, value: JSON.stringify(entry).slice(0, 900), inline: false }
-      )
-      .setTimestamp(new Date(entry.ts || Date.now()));
+    const embed = visuals.makeEmbed({ guild }, {
+      kind: "neutral",
+      title: strings.ui.auditTitle,
+      description: visuals.truncate(String(entry.type || "evento"), 200),
+      banner: true,
+      thumbnail: guild && typeof guild.iconURL === "function" ? guild.iconURL({ size: 128 }) : visuals.safeUrl(visuals.BRAND.iconUrl),
+      fields: [
+        { name: fields.type, value: visuals.truncate(String(entry.type || "unknown"), 1024), inline: true },
+        { name: fields.user, value: visuals.truncate(String(entry.byTag || entry.by || "?"), 1024), inline: true },
+        { name: fields.source, value: visuals.truncate(String(entry.source || "system"), 1024), inline: true },
+        { name: fields.server, value: visuals.truncate(guildLabel, 1024), inline: false },
+        { name: fields.detail, value: `\`\`\`json\n${JSON.stringify(entry).slice(0, 980)}\n\`\`\``, inline: false },
+      ],
+    });
 
     await safeRun(() => channel.send({ embeds: [embed] }), {
       logger,
@@ -606,23 +625,27 @@ function registerHandlers() {
   };
 
   client.once(Events.ClientReady, async () => {
-    logger.info(`Conectado como ${client.user.tag}`);
+    logger.debug(`Conectado como ${client.user.tag}`);
     try {
       client.user.setActivity(config.activity, { type: 3 });
     } catch (_) {}
 
     const device = deviceDateComponents();
-    logger.info(`Penta Guard ${readPackageVersion().text} (${strings.versionScheme.shortName})`, {
-      scheme: strings.versionScheme.format,
-      deviceDate: `${device.yy}.${String(device.mm).padStart(2, "0")}`,
-    });
+    const version = readPackageVersion().text;
+    const deviceDate = `${device.yy}.${String(device.mm).padStart(2, "0")}`;
+    logger.banner(`Penta Guard ${version}`, [
+      `${strings.versionScheme.shortName} · ${strings.versionScheme.format} · ${deviceDate}`,
+      `bot=${client.user.tag} · guilds=${client.guilds.cache.size} · slash=${slashDefinitions.length} · prefix=${config.prefixSafe}`,
+      `badSlash=${badSlashEnabled ? "on" : "off"} · safeMode=${config.safeMode || config.disableBadCommands ? "on" : "off"} · panel=${config.webPanel.enabled ? "on" : "off"}`,
+    ]);
+    logger.debug("Arranque", { version, scheme: strings.versionScheme.format, deviceDate });
     startUpdateChecker({ logger });
 
-    logger.info(formatAvailability(activeIntentNames, { badSlashEnabled }));
+    logger.debug(formatAvailability(activeIntentNames, { badSlashEnabled }));
 
     const blacklistEnforcer = startBlacklistEnforcer({ client, config, blacklist, logger, store });
     const blInit = blacklist.start();
-    logger.info("Blacklist cargada", {
+    logger.debug("Blacklist cargada", {
       ids: blacklist.size,
       remote: Boolean(config.blacklist.remoteEnabled),
       banEnabled: Boolean(config.blacklist.banEnabled),
@@ -642,7 +665,8 @@ function registerHandlers() {
       }
       if (!result) return;
       const level = !result.ok ? "warn" : result.unchanged ? "debug" : "info";
-      const log = logger && typeof logger[level] === "function" ? logger[level].bind(logger) : logger.info.bind(logger);
+      const levelToUse = result.unchanged ? "debug" : level;
+      const log = logger && typeof logger[levelToUse] === "function" ? logger[levelToUse].bind(logger) : logger.info.bind(logger);
       log("Blacklist refrescada", {
         ok: Boolean(result.ok),
         source: result.source,
@@ -685,7 +709,7 @@ function registerHandlers() {
     setInterval(() => {
       try {
         const changed = store.cleanup(config.dataRetentionMs);
-        if (changed) logger.info("Persistencia limpiada", store.stats());
+        if (changed) logger.debug("Persistencia limpiada", store.stats());
       } catch (error) {
         logger.warn("Fallo limpieza persistencia", { error: error.message });
       }
@@ -698,7 +722,15 @@ function registerHandlers() {
             const user = await getUser(client, reminder.userId, { logger });
             if (user) {
               const sent = await safeRun(
-                () => user.send(`Recordatorio: ${reminder.message}`),
+                () => user.send({
+                  embeds: [visuals.makeEmbed({ guild: client.guilds.cache.get(guildId) || null }, {
+                    kind: "purple",
+                    title: "Recordatorio",
+                    description: visuals.truncate(reminder.message || "(sin texto)", 3500),
+                    banner: true,
+                    thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+                  })],
+                }),
                 { logger, label: "jobs:recordatorio" }
               );
               if (sent) logger.info("Recordatorio enviado", { guild: guildId, user: reminder.userId });
@@ -791,7 +823,7 @@ function registerHandlers() {
       if (!message || !message.author || message.author.bot) return;
 
       if (isDm(message)) {
-        logger.info("DM recibida", {
+        logger.debug("DM recibida", {
           from: message.author.tag,
           id: message.author.id,
           content: message.content || "",
@@ -837,10 +869,7 @@ function registerHandlers() {
       const name = interaction.commandName.toLowerCase();
       const command = slashCommands.get(name);
       if (!command) {
-        await replyInteraction(interaction, {
-          content: "Comando no encontrado.",
-          flags: MessageFlags.Ephemeral,
-        });
+        await replyInteraction(interaction, visuals.deny({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.denied, "Comando no encontrado o no disponible."));
         return;
       }
 
@@ -848,9 +877,9 @@ function registerHandlers() {
       if (
         command.category === "bad" &&
         !userInstallOnly &&
-        !badCommandAllowed(interaction.guild, config, command, "slash")
+        (!badSlashEnabled || !badCommandAllowed(interaction.guild, config, command, "slash"))
       ) {
-        logger.warn("Slash bad ignorado", {
+        logger.debug("Slash bad ignorado", {
           cmd: command.name,
           guild: interaction.guild ? interaction.guild.id : null,
           user: interaction.user.id,
@@ -870,24 +899,24 @@ function registerHandlers() {
           : { blocked: false })
         : await blacklist.enforce({ ctx, isBad, store });
       if (bl.blocked) {
-        await ctx.reply({ content: bl.message, flags: MessageFlags.Ephemeral });
+        await ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, bl.message));
         return;
       }
 
       const allowed = canUseCommand(ctx, command);
       if (!allowed.ok) {
-        await ctx.reply({ content: allowed.reason, flags: MessageFlags.Ephemeral });
+        await ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, allowed.reason));
         return;
       }
 
       const limitKey = command.category === "bad" ? `slash-bad:${command.name}` : `slash:${command.name}`;
       const limits = checkLimits(ctx.user.id, limitKey);
       if (!limits.ok) {
-        await ctx.reply({ content: limits.reason, flags: MessageFlags.Ephemeral });
+        await ctx.reply(visuals.deny(ctx, "Limite de uso", limits.reason));
         return;
       }
 
-      logger.info("Slash command", {
+      logger.debug("Slash command", {
         cmd: command.name,
         user: ctx.user ? ctx.user.tag : "unknown",
         userId: ctx.user ? ctx.user.id : null,
@@ -912,10 +941,7 @@ function registerHandlers() {
       });
       try {
         if (interaction.isRepliable()) {
-          await replyInteraction(interaction, {
-            content: "Ocurrio un error ejecutando el comando.",
-            flags: MessageFlags.Ephemeral,
-          });
+          await replyInteraction(interaction, visuals.fail({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.error, t("error")));
         }
       } catch (_) {}
     }
@@ -976,7 +1002,7 @@ async function run() {
       disabled,
       reducedIntents,
     });
-    logger.info(formatAvailability(reducedIntents, { badSlashEnabled }));
+    logger.debug(formatAvailability(reducedIntents, { badSlashEnabled }));
     try {
       await loginWith(reducedIntents);
     } catch (error) {
@@ -992,7 +1018,7 @@ async function run() {
     process.exit(1);
   }
 
-  logger.info(formatAvailability(reducedIntents, { badSlashEnabled }));
+  logger.debug(formatAvailability(reducedIntents, { badSlashEnabled }));
 
   try {
     await loginWith(reducedIntents);

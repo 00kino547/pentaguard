@@ -14,8 +14,7 @@ module.exports = {
       .map((r) => r.toString())
       .slice(0, 10);
     return ctx.reply(
-      visuals.info(ctx, visuals.TITLES.userInfo, `${user.tag} ? ${visuals.inlineCode(user.id)}`, {
-        banner: false,
+      visuals.info(ctx, visuals.TITLES.userInfo, `${user.tag} · ${visuals.inlineCode(user.id)}`, {
         thumbnail: visuals.memberAvatar(user),
         fields: [
           { name: "Usuario", value: visuals.userTag(user), inline: false },

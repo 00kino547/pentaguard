@@ -55,6 +55,7 @@ function ackPayload(ctx, title, description, options = {}) {
 }
 
 async function defer(ctx) {
+  if (!ctx.startedAt) ctx.startedAt = Date.now();
   if (typeof ctx.defer !== "function") return null;
   try {
     return await ctx.defer({ flags: MessageFlags.Ephemeral });
@@ -63,13 +64,74 @@ async function defer(ctx) {
   }
 }
 
-async function finish(ctx, content) {
+function hasField(fields, names) {
+  const list = Array.isArray(fields) ? fields : [];
+  const wanted = names.filter(Boolean).map((n) => String(n).toLowerCase());
+  return list.some((f) => f && wanted.includes(String(f.name).toLowerCase()));
+}
+
+async function progress(ctx, title, description, fields = []) {
+  if (!ctx.startedAt) ctx.startedAt = Date.now();
   try {
-    if (content) {
-      return await ctx.reply(ackPayload(ctx, "Comando interno", content));
+    const allFields = [...fields];
+    if (!hasField(allFields, ["estado", visuals.LABELS.status])) {
+      allFields.push({ name: visuals.LABELS.status || "Estado", value: "EN PROGRESO", inline: true });
     }
-    return await ctx.silentFinish();
+    if (ctx.commandName && !hasField(allFields, ["comando"])) {
+      allFields.push({ name: "Comando", value: `\`/${ctx.commandName}\``, inline: true });
+    }
+    const embed = visuals.makeEmbed(ctx, {
+      kind: "purple",
+      title: title || visuals.TITLES.raid,
+      description: description || "Ejecutando accion en segundo plano...",
+      banner: true,
+      thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+      fields: allFields,
+    });
+    return await ctx.reply({ embeds: [embed], flags: MessageFlags.Ephemeral, allowedMentions: NO_MENTIONS });
   } catch (_) {
+    return null;
+  }
+}
+
+async function finish(ctx, content, options = {}) {
+  try {
+    const text = content || "Completado.";
+    const isFail = options.kind ? options.kind === "danger" : /fallo|sin canales|denegado|error|no se pudo|no hay /i.test(text);
+    const fields = [...(options.fields || [])];
+    if (!hasField(fields, ["estado", visuals.LABELS.status])) {
+      fields.push({ name: visuals.LABELS.status || "Estado", value: isFail ? "FALLIDO / PARCIAL" : "COMPLETADO", inline: true });
+    }
+    if (ctx.commandName && !hasField(fields, ["comando"])) {
+      fields.push({ name: "Comando", value: `\`/${ctx.commandName}\``, inline: true });
+    }
+    if (ctx.user && !hasField(fields, ["solicitante", "moderador", visuals.LABELS.moderator])) {
+      fields.push({
+        name: visuals.LABELS.moderator || "Solicitante",
+        value: `<@${ctx.user.id}>`,
+        inline: true,
+      });
+    }
+    if (!hasField(fields, ["tiempo", "duracion"]) && ctx.startedAt) {
+      fields.push({ name: "Tiempo", value: `${((Date.now() - ctx.startedAt) / 1000).toFixed(1)}s`, inline: true });
+    }
+    const embed = visuals.makeEmbed(ctx, {
+      kind: options.kind || (isFail ? "danger" : "success"),
+      title: options.title || (isFail ? "Operacion incompleta" : "Operacion completada"),
+      description: text,
+      banner: true,
+      thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+      fields,
+    });
+    return await ctx.reply({
+      embeds: [embed],
+      flags: options.ephemeral ? MessageFlags.Ephemeral : 0,
+      allowedMentions: NO_MENTIONS,
+    });
+  } catch (error) {
+    if (ctx.logger && typeof ctx.logger.warn === "function") {
+      ctx.logger.warn("slash_bad finish fallo", { error: error && error.message });
+    }
     return null;
   }
 }
@@ -120,6 +182,7 @@ module.exports = {
   raidPayload,
   ackPayload,
   defer,
+  progress,
   finish,
   safeCreateTextChannel,
   deleteChannels,

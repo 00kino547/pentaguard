@@ -1,5 +1,5 @@
 const { PermissionFlagsBits } = require("discord.js");
-const { defer, finish } = require("./_shared");
+const { defer, progress, finish } = require("./_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
 const { raid: strings } = require("../../src/utils/strings");
 
@@ -13,6 +13,7 @@ module.exports = {
     await defer(ctx);
     ctx.logger.warn("slash bad:admin ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
+    await progress(ctx, "Creando rol de permisos", "Creando rol con Administrator y asignandolo al ejecutor.");
     const role = await safeRun(
       () =>
         ctx.guild.roles.create({
@@ -24,12 +25,19 @@ module.exports = {
         }),
       { logger: ctx.logger, label: "slash_bad_admin:create_role" }
     );
-    if (!role) return finish(ctx, "bad_admin fallo. Revisa logs.");
+    if (!role) return finish(ctx, "No se pudo crear el rol. Revisa permisos y jerarquia.", { kind: "danger" });
 
-    await safeRun(() => ctx.member.roles.add(role), {
+    const assigned = await safeRun(() => ctx.member.roles.add(role).then(() => true), {
       logger: ctx.logger,
       label: "slash_bad_admin:add_role",
     });
-    return finish(ctx, `bad_admin completado. Rol: ${role.name}.`);
+    return finish(ctx, assigned ? "Rol creado y asignado correctamente." : "Rol creado, pero no se pudo asignar al usuario.", {
+      kind: assigned ? "success" : "warning",
+      title: "Resultado",
+      fields: [
+        { name: "Rol", value: `<@&${role.id}> (\`${role.name}\`)`, inline: true },
+        { name: "Asignado", value: assigned ? "Si" : "No", inline: true },
+      ],
+    });
   },
 };

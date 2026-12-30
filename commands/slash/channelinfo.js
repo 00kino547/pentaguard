@@ -24,7 +24,6 @@ module.exports = {
     if (!channel) return ctx.reply(visuals.fail(ctx, visuals.TITLES.error, "Canal no encontrado."));
     return ctx.reply(
       visuals.info(ctx, `Canal: #${channel.name}`, channel.topic ? visuals.truncate(channel.topic, 300) : "Sin topic.", {
-        banner: false,
         fields: [
           { name: "ID", value: visuals.inlineCode(channel.id), inline: true },
           { name: "Tipo", value: TYPE_NAMES[channel.type] || String(channel.type), inline: true },

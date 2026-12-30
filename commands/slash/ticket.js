@@ -168,7 +168,6 @@ module.exports = {
             kind: "info",
             title: "Transcript del ticket",
             description: `${messages.size} mensajes exportados de <#${ctx.channel.id}>.`,
-            banner: false,
           }),
           { ephemeral: true }
         ),

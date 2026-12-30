@@ -48,12 +48,12 @@ module.exports = {
     const sub = ctx.args && ctx.args[0] ? String(ctx.args[0]).toLowerCase() : "status";
 
     if (!["on", "enable", "off", "disable", "channel", "canal", "status", "reset"].includes(sub)) {
-      return ctx.reply(visuals.info(ctx, "Invite tracker", usage(prefix), { banner: false }));
+      return ctx.reply(visuals.info(ctx, "Invite tracker", usage(prefix)));
     }
 
     if (sub === "status") {
       const cfg = ctx.store.getInviteTracker(guild.id);
-      return ctx.reply(visuals.info(ctx, "Invite tracker", "Configuracion actual del servidor.", { banner: false, fields: statusFields(cfg) }));
+      return ctx.reply(visuals.info(ctx, "Invite tracker", "Configuracion actual del servidor.", { fields: statusFields(cfg) }));
     }
 
     if (sub === "reset") {

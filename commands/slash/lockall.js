@@ -30,7 +30,6 @@ module.exports = {
     if (dryRun) {
       return ctx.reply(visuals.info(ctx, visuals.TITLES.dryRun, `Se bloquearian **${channels.length}** canales. No se cambio nada.`, {
         ephemeral: true,
-        banner: false,
       }));
     }
 

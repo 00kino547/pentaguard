@@ -29,7 +29,6 @@ module.exports = {
     return ctx.reply(
       visuals.info(ctx, "Lista de baneos", `**${all.length}** usuarios baneados · Pagina ${page}/${totalPages}.`, {
         ephemeral: true,
-        banner: false,
         fields: slice.length
           ? slice.map((b) => ({
               name: b.user ? b.user.tag : b.user_id || visuals.LABELS.unknown,

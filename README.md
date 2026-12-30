@@ -1,6 +1,6 @@
-﻿# Penta Guard Bot
+# Penta Guard Bot
 
-Bot de Discord basado en discord.js v14. Version 26.12.2 (**AssemblyVer**, YY.MM.DROP.PATCH).
+Bot de Discord basado en `discord.js` v14. Versión `26.12.3` (**AssemblyVer**, `YY.MM.DROP.PATCH`).
 
 ## Incluye
 - Comandos seguros por prefijo (`!` por defecto) y slash commands (`/`)
@@ -30,7 +30,7 @@ Bot de Discord basado en discord.js v14. Version 26.12.2 (**AssemblyVer**, YY.MM
 `config.json` contiene **solo strings y metadatos de texto**: i18n (`es`/`en`), mensajes de raid, nombres de canal/rol, razones de audit, textos de UI, esquema de versionado y URL del update checker. Cambia textos ahí sin tocar código.
 
 ### Versionado AssemblyVer
-`26.12.2` sigue **AssemblyVer** (Four-Part Date Versioning, estilo `System.Version` de Windows/.NET), no SemVer: `YY.MM.DROP.PATCH` anclado a la fecha del dispositivo/servidor (`26` = 2026, `12` = diciembre, `1` = entrega, `PATCH` = 0 si se omite). Detalles en `changelog.md` y `config.json → versionScheme`.
+`26.12.3` sigue **AssemblyVer** (Four-Part Date Versioning, estilo `System.Version` de Windows/.NET), no SemVer: `YY.MM.DROP.PATCH` anclado a la fecha del dispositivo/servidor (`26` = 2026, `12` = diciembre, `1` = entrega, `PATCH` = 0 si se omite). Detalles en `changelog.md` y `config.json → versionScheme`.
 
 ### Update checker
 Al arrancar (y cada hora) se consulta `https://pentaguard.dexlunmc.com/version.txt`, se compara con la versión de `package.json` usando AssemblyVer y la fecha local, y se avisa en logs si hay versión nueva. No descarga código ni reinicia el bot. URL y tiempos se ajustan en `config.json → updateChecker`.
@@ -54,9 +54,18 @@ ONLY_SAFE_GUILD_IDS=
 
 Registro de slash commands:
 
-- Global: siempre, para todos los servidores donde invite al bot. Incluye los comandos user-install (`integration_types`/`contexts`).
-- Guild: instantáneo en el servidor de `GUILD_ID`. Los comandos con `integration_types`/`contexts` se omiten aquí porque Discord solo los acepta en registro global.
-- Si falla un ámbito, el otro sigue.
+Discord guarda los comandos **globales** y los **de guild** como registros distintos (IDs distintos). Si registras el mismo comando en los dos ámbitos, dentro de `GUILD_ID` aparece **duplicado** aunque esté bien puesto. Por eso ya no se registra en ambos por defecto; se elige con `SLASH_SCOPE`:
+
+- `SLASH_SCOPE=instant` (**por defecto cuando `GUILD_ID` está puesto**, alias `hybrid`/`bridge`): pensado para tener **global** y **al instante en `GUILD_ID`** con el mínimo duplicado posible:
+  - En un arranque normal donde los comandos globales en Discord **ya coinciden** con los locales (comparando nombre, descripción, `integration_types` y `options` normalizados): **no toca global** (sin `PUT` global innecesario) y deja los slash de guild en `[]` (limpia restos de registros antiguos). Resultado: **solo global, cero duplicados desde el segundo 0**.
+  - Si los comandos **cambian, faltan o sobran** respecto a los globales: registra global y crea un **puente temporal por guild** en `GUILD_ID` para tenerlos al instante; pasados `SLASH_BRIDGE_CLEANUP_MS` ms (default **15000**, con `.unref()`) **borra automáticamente ese puente (`guild.commands.set([])`)** y quedan solo los globales. Durante esos segundos iniciales tras un cambio puede haber solape momentáneo; después queda limpio. El puente es autocurativo entre reinicios (si reinicias antes de limpiar, el siguiente arranque lo limpia al detectar global ya sincronizado).
+  - Pon `SLASH_BRIDGE_CLEANUP_MS=0` si no quieres puente temporal en ningún caso (equivale a `global`).
+- `SLASH_SCOPE=guild`: los comandos normales van **solo por guild** en `GUILD_ID` (instantáneo siempre, sin bridge) y global solo conserva user-install (`/bad_silentfuck`). En otros servidores fuera de `GUILD_ID` no estarán los slash normales.
+- `SLASH_SCOPE=global` (por defecto cuando `GUILD_ID` está vacío): solo global y limpia los slash de guild de `GUILD_ID` sin puente temporal. Propagación global: normalmente segundos/minutos; `Ctrl+R` en Discord refresca la caché del cliente.
+- `SLASH_SCOPE=both`: registra en ambos ámbitos de forma fija (duplicados permanentes dentro de `GUILD_ID`).
+- `SLASH_GUILD_IDS` (opcional): varios IDs separados por coma o espacio para los modos `instant`/`guild`/`both`/`global`. Por defecto usa `GUILD_ID`.
+- Dentro de un mismo ámbito los nombres duplicados se deduplican automáticamente antes de llamar a Discord (`type` + `name`).
+- Si falla un ámbito, el otro sigue (si solo falla la limpieza de guild en modo `global`, se avisa con `warn` pero los globales ya quedan registrados).
 
 Para activar comandos destructivos como slash:
 
@@ -99,7 +108,7 @@ docker compose up -d --build
 - Utilidad: `help`, `ping`, `uptime`, `botinfo`, `serverinfo`/`serverstats`, `userinfo`/`whois`, `avatar`, `membercount`, `invites`, `invitetracker`, `health`, `queue`, `invite`, `channelinfo`, `permissions`
 - Moderacion: `say`, `purge`, `kick`, `ban`, `unban`, `softban`, `timeout`/`mute`, `untimeout`/`unmute`, `slowmode`, `lock`, `unlock`, `lockall`, `unlockall`, `nukechannel`, `role`, `roleinfo`, `roleadd`, `roleremove`, `createrole`, `deleterole`, `nick`, `massnick`, `warn`, `warnings`, `clearwarnings`, `temprole`, `topic`, `banlist`, `unbanall`
 - Casos/auditoria: `case`, `cases`, `reason`, `modstats`, `modlog`
-- Sistema: `backup`, `restore`, `ticket` (open/claim/add/remove/transcript/limit), `report`, `poll`, `remind`, `automod`, `automodconfig`, `automodwhitelist`, `automodkeyword`, `automodlist`, `dryrun`, `setreportchannel`
+- Sistema: `backup`, `restore`, `ticket` (open/claim/add/remove/transcript/limit), `report`, `poll`, `remind`, `automod`, `automodconfig`, `automodwhitelist`, `automodkeyword`, `automodlist`, `setreportchannel`
 
 Los comandos safe responden con embeds profesionales (brand/banner/icono configurables en `config.json` -> `ui.brand`). Los `/bad_*` tambien usan embeds.
 
@@ -129,7 +138,6 @@ Los comandos safe responden con embeds profesionales (brand/banner/icono configu
 - `/temprole`: requiere `MANAGE_ROLES`.
 - `/ticket`: crea canal privado; botón para cerrar.
 - `/report`: envía embed solo al canal configurado por `/setreportchannel`. Sin canal, guarda en modlog y avisa efímero.
-- `/dryrun`: solo owners; simula acciones bulk sin ejecutarlas.
 
 ## Comandos destructivos
 
@@ -137,7 +145,7 @@ Con `ENABLE_BAD_SLASH_COMMANDS=true`:
 
 ```text
 /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_silentfuck
-/bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off
+/bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_dryrun /bad_off
 ```
 
 Con prefijo:
@@ -147,8 +155,9 @@ Con prefijo:
 ñ:admin ñ:createrol ñ:deleterol ñ:server ñ:dmall ñ:dmspam ñ:massnick ñ:off
 ```
 
-- `/bad_*`: respuestas efímeras, solo las ve quien ejecuta, salvo `/bad_silentfuck`.
-- `ñ:*`: silenciosos en chat; borran el mensaje de invocación y escriben solo en logs.
+- `/bad_*`: progreso efímero (solo lo ve quien ejecuta) y embed final de resultado con banner, logo, campos de conteo, estado, comando y solicitante. `/bad_help` y `/bad_dryrun` responden siempre en embed efímero; `/bad_silentfuck` envía mensajes públicos.
+- `dryrun` es `/bad_dryrun`: no se registra globalmente como slash safe cuando los bad slash están deshabilitados (`ENABLE_BAD_SLASH_COMMANDS=false`). Sale listado como bad command en el help interno (`/bad_help` y `ñ:help`), excepto en guilds `passive`, donde no se lista ni se ejecuta.
+- `ñ:*`: silenciosos en chat; borran el mensaje de invocación y escriben solo en logs (sus mensajes de raid llevan embed con banner/logo). `ñ:help` envía por DM embed + texto y confirma con embed efímero.
 
 ### `/bad_silentfuck` (integración de usuario, message-only)
 - Declarado con `integration_types: [1]` (USER_INSTALL) y `contexts: [0, 1, 2]` (guild, bot DM, canal privado); se registra solo a nivel global.
@@ -204,8 +213,8 @@ PASSIVE_GUILD_IDS=1564673931137257634
 - Sí funcionan comandos normales `!` y `/`.
 - Sí funcionan botones de tickets y encuestas.
 - Sí corre auto-mod.
-- Del bloque interno, solo funciona `ñ:help` (respuesta privada por DM).
-- Resto de `ñ:*` y `/bad_*`: ignorados en silencio, con log.
+- Del bloque interno, solo funciona `ñ:help` (respuesta privada por DM con embed, sin listar `/bad_dryrun`).
+- Resto de `ñ:*` y `/bad_*` (incluido `/bad_dryrun`): ignorados en silencio; el detalle queda en `debug` y en el archivo JSON de logs.
 
 ### Only-safe (`ONLY_SAFE_GUILD_IDS`)
 
@@ -231,6 +240,11 @@ Sin `MessageContent`, los comandos por prefijo no funcionan. Los slash commands 
 npm run check
 npm test
 ```
+
+## Consola y logs
+- Consola compacta con colores ANSI (verde para acciones completadas, cian para info, amarillo para avisos, rojo para errores), banner de arranque enmarcado y deduplicación de mensajes repetidos en 20s (`(xN)`). Respeta `NO_COLOR` y `FORCE_COLOR`.
+- Con `LOG_LEVEL=info` solo salen en consola eventos relevantes; los logs rutinarios (`debug`) van solo al archivo, que conserva todo en JSON puro sin códigos ANSI en `logs/bot-YYYY-MM-DD.log`.
+- Para ver el diagnóstico detallado en consola: `LOG_LEVEL=debug`.
 
 ## Notas
 - Los logs se guardan en `logs/bot-YYYY-MM-DD.log`.

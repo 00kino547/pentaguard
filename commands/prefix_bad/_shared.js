@@ -2,6 +2,7 @@ const { ChannelType } = require("discord.js");
 const { runBounded, safeRun } = require("../../src/utils/apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
 const { raid: strings, interpolate } = require("../../src/utils/strings");
+const { raidPayload } = require("../slash_bad/_shared");
 
 const RAID_INVITE = strings.invite;
 const RAID_TEXT = interpolate(strings.text, { invite: RAID_INVITE });
@@ -28,7 +29,8 @@ async function safeSend(channel, content, logger = console, label = "send") {
 
 async function spamChannels(channels, text, perChannel, label, logger = console) {
   const tasks = roundRobinTasks(channels, perChannel);
-  return runBucketBounded(tasks, ({ item }) => item.send(text), {
+  const payload = raidPayload(text);
+  return runBucketBounded(tasks, ({ item }) => item.send(payload), {
     logger,
     label,
     concurrency: Math.min(Math.max(8, channels.length), 24),
@@ -53,6 +55,7 @@ async function deleteChannels(channels, logger, label) {
 module.exports = {
   RAID_INVITE,
   RAID_TEXT,
+  raidPayload,
   getTextChannels,
   safeCreateTextChannel,
   safeSend,

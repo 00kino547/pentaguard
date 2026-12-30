@@ -20,7 +20,6 @@ module.exports = {
     );
     return ctx.reply(
       visuals.info(ctx, "Advertencias", warns.length ? `${visuals.userTag(user)} tiene **${warns.length}** advertencias activas.` : `${visuals.userTag(user)} no tiene advertencias activas.`, {
-        banner: false,
         thumbnail: visuals.memberAvatar(user),
         fields: lines.length ? [{ name: "Historial (ultimas 10)", value: lines.join("\n") }] : [],
       })

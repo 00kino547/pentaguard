@@ -7,7 +7,6 @@ module.exports = {
   async execute(ctx) {
     return ctx.reply(
       visuals.info(ctx, t("queueTitle"), "Tareas encoladas y parametros de ejecucion.", {
-        banner: false,
         ephemeral: true,
         fields: [
           { name: "Items", value: visuals.inlineCode(ctx.queue.size()), inline: true },

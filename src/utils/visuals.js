@@ -67,19 +67,13 @@ function safeUrl(url) {
   return /^https?:\/\//i.test(value) ? value : null;
 }
 
-function guildLabel(ctx) {
-  const guild = ctx && ctx.guild;
-  if (!guild) return "DM";
-  return guild.name ? `${guild.name} · ${guild.id}` : String(guild.id);
-}
-
 function makeEmbed(ctx = {}, options = {}) {
   const {
     kind = "info",
     title = "",
     description = "",
     fields = [],
-    banner = false,
+    banner = true,
     thumbnail = null,
     image = null,
     footer = null,
@@ -109,14 +103,14 @@ function makeEmbed(ctx = {}, options = {}) {
     );
   }
 
-  const thumb = safeUrl(thumbnail);
+  const thumb = safeUrl(thumbnail) || safeUrl(BRAND.iconUrl);
   if (thumb) embed.setThumbnail(thumb);
   const hero = safeUrl(image || (banner ? BRAND.bannerUrl : null));
   if (hero) embed.setImage(hero);
 
-  const footerParts = [BRAND.footer, versionText(), guildLabel(ctx)];
+  const footerParts = [BRAND.footer, versionText()];
   if (footer) footerParts.push(String(footer));
-  embed.setFooter({ text: truncate(footerParts.filter(Boolean).join(" · "), 2048) });
+  embed.setFooter({ text: truncate(footerParts.filter(Boolean).join(" · "), 2048), iconURL: safeUrl(BRAND.iconUrl) || undefined });
   if (timestamp) embed.setTimestamp(new Date());
   return embed;
 }
@@ -136,6 +130,7 @@ function deny(ctx, title, description) {
       kind: "danger",
       title: title || TITLES.denied || "Acceso denegado",
       description,
+      banner: true,
       thumbnail: BRAND.iconUrl,
     }),
     { ephemeral: true }
@@ -148,6 +143,7 @@ function fail(ctx, title, description) {
       kind: "danger",
       title: title || TITLES.error || "No se pudo completar",
       description,
+      banner: true,
       thumbnail: BRAND.iconUrl,
     }),
     { ephemeral: true }
@@ -190,7 +186,7 @@ function action(ctx, {
   duration = null,
   extra = [],
   thumbnail = null,
-  banner = false,
+  banner = true,
   ephemeral = false,
 }) {
   const fields = [];

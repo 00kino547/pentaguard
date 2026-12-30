@@ -123,7 +123,7 @@ test("bad_silentfuck reintenta sin @everyone si faltan permisos de mencion", asy
   assert.deepEqual(sent[0].allowedMentions, { parse: [], repliedUser: false });
 });
 
-test("registro global conserva user-install y registro guild lo excluye", async () => {
+test("modo guild: user-install queda solo en global y los normales solo en guild (sin duplicados)", async () => {
   const calls = { global: [], guild: [] };
   const client = {
     application: {
@@ -145,9 +145,38 @@ test("registro global conserva user-install y registro guild lo excluye", async 
     { name: "bad_silentfuck", description: "Comando interno.", integration_types: [1], contexts: [0, 1, 2] },
   ];
 
-  await registerSlash({ client, config: { guildId: "123" }, definitions, logger: { info() {}, warn() {}, error() {} } });
+  await registerSlash({ client, config: { guildId: "123", slashScope: "guild" }, definitions, logger: { info() {}, warn() {}, error() {} } });
+  assert.equal(calls.global.length, 1);
+  assert.deepEqual(calls.global[0], [definitions[1]]);
+  assert.equal(calls.guild.length, 1);
+  assert.deepEqual(calls.guild[0], [{ name: "ping", description: "ping" }]);
+});
+
+test("modo global: registro global conserva user-install y limpia comandos de guild", async () => {
+  const calls = { global: [], guild: [] };
+  const client = {
+    application: {
+      commands: {
+        set: async (body) => { calls.global.push(body); return { size: body.length }; },
+      },
+    },
+    guilds: {
+      fetch: async () => ({
+        commands: {
+          set: async (body) => { calls.guild.push(body); return { size: body.length }; },
+        },
+      }),
+    },
+  };
+
+  const definitions = [
+    { name: "ping", description: "ping" },
+    { name: "bad_silentfuck", description: "Comando interno.", integration_types: [1], contexts: [0, 1, 2] },
+  ];
+
+  await registerSlash({ client, config: { guildId: "123", slashScope: "global" }, definitions, logger: { info() {}, warn() {}, error() {} } });
   assert.equal(calls.global.length, 1);
   assert.deepEqual(calls.global[0], definitions);
   assert.equal(calls.guild.length, 1);
-  assert.deepEqual(calls.guild[0], [{ name: "ping", description: "ping" }]);
+  assert.deepEqual(calls.guild[0], []);
 });

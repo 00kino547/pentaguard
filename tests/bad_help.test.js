@@ -57,16 +57,20 @@ function fakeCtx({ dmError = null } = {}) {
       delete: invocation.delete,
       author: {
         id: "u1",
-        send: async (text) => {
+        send: async (payload) => {
           if (dmError) throw dmError;
-          dm = text;
+          dm = typeof payload === "string" ? payload : (payload && payload.content) || "";
           return { id: "dm1" };
         },
       },
     },
     logger: { warn() {} },
-    reply: async (text) => {
-      confirmation = text;
+    reply: async (payload) => {
+      if (typeof payload === "string") confirmation = payload;
+      else if (payload && Array.isArray(payload.embeds) && payload.embeds[0]) {
+        const data = typeof payload.embeds[0].toJSON === "function" ? payload.embeds[0].toJSON() : payload.embeds[0];
+        confirmation = data.description || "";
+      } else confirmation = payload && payload.content;
       return confirmationMsg;
     },
   };

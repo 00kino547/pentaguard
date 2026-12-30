@@ -30,7 +30,7 @@ const CATEGORIES = [
     commands: [
       "/backup", "/restore", "/ticket", "/report", "/poll", "/remind",
       "/automod", "/automodkeyword", "/automodlist", "/automodconfig",
-      "/automodwhitelist", "/dryrun", "/setreportchannel",
+      "/automodwhitelist", "/setreportchannel",
     ],
   },
 ];
@@ -42,9 +42,21 @@ module.exports = {
     const embed = visuals.makeEmbed(ctx, {
       kind: "primary",
       title: visuals.TITLES.help,
-      description: `Penta Guard ${visuals.versionText()} ? Moderacion y utilidad en slash commands.`,
+      description: `Penta Guard ${visuals.versionText()} · Moderacion y utilidad en slash commands.`,
       banner: true,
-      fields: CATEGORIES.map((c) => ({ name: c.name, value: c.commands.join(" · ") })),
+      thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+      fields: [
+        ...CATEGORIES.map((c) => ({
+          name: `${c.name} (${c.commands.length})`,
+          value: c.commands.map((cmd) => `\`${cmd}\``).join(" · "),
+          inline: false,
+        })),
+        {
+          name: "Permisos",
+          value: "Los comandos de moderacion requieren sus permisos de Discord correspondientes; owners tienen acceso completo.",
+          inline: false,
+        },
+      ],
     });
     return ctx.reply(visuals.payload(embed, { ephemeral: true }));
   },

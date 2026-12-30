@@ -80,7 +80,6 @@ module.exports = {
       return ctx.reply(
         visuals.info(ctx, visuals.TITLES.dryRun, "No se borro ningun mensaje.", {
           ephemeral: true,
-          banner: false,
           fields: previewFields,
         })
       );

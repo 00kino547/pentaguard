@@ -28,7 +28,6 @@ module.exports = {
     if (Boolean(ctx.getBoolean("dry_run", false))) {
       return ctx.reply(visuals.info(ctx, visuals.TITLES.dryRun, `Se asignaria **${role.name}** a ${members.length} miembros.`, {
         ephemeral: true,
-        banner: false,
       }));
     }
 

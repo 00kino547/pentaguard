@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 Todos los cambios notables de Penta Guard se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
@@ -15,7 +15,37 @@ A partir de `26.12.1` Penta Guard no usa SemVer. Usa **AssemblyVer** (Four-Part 
 Ejemplos: `26.12.1` equivale a `26.12.1.0`; `26.12.1.1` es el primer parche de esa entrega.
 No es SemVer: los dos primeros componentes son cronológicos y el orden se decide por fecha del dispositivo/servidor, no por compatibilidad de API. El nombre **AssemblyVer** toma "Assembly versioning" (el formato de 4 partes de .NET/Windows PE) y lo hace pronunciable junto a SemVer, con alias `4-part versioning`, `Assembly versioning` y `File version`. Los textos del esquema viven en `config.json`.
 
-## [Unreleased]
+## [26.12.3] - 2026-12-30
+
+### Added
+- `/bad_dryrun` en `commands/slash_bad/`: simulación con embed efímero (banner, logo y campos por acción), `ownerOnly`, solo registrada cuando los bad slash están habilitados. Se lista como bad command en el help interno salvo en guilds `passive`.
+- Tests de embeds (`tests/embeds.test.js`) que ejecutan todos los slash safe (con sus subcomandos), todos los prefix safe y los `/bad_*` rápidos verificando embeds con color, banner/imagen, thumbnail, autor de marca y footer AssemblyVer; tests de colores/dedup del logger y gating de `bad_dryrun`.
+
+### Changed
+- todos los `/bad_*` responden con embeds ricos: progreso efímero (`progress`) y resumen final (`finish`) con banner, logo, estado, comando, solicitante, conteos y tiempo; `bad_help` en embed con campos por prefijo/slash.
+- embeds por defecto en `src/utils/visuals.js` siempre con banner (`ui.brand.bannerUrl`), thumbnail (logo de marca si no hay otro) y footer limpio con AssemblyVer; eliminados `banner: false` redundantes en comandos.
+- mensajes enviados por `ñ:*` (raid/spam/nuke), DM de `dmall`/`dmspam`, embeds del invite tracker (join/leave/consulta/ranking), logs de auditoría de Discord y DM de recordatorios/blacklist ahora llevan embeds con banner, logo y footer de marca.
+- consola mucho más limpia y con color ANSI: niveles coloreados (`INFO` cian, verde en acciones completadas, `WARN` amarillo, `ERROR` rojo, `DEBUG` gris), claves de metadata en magenta y valores legibles, respetando `NO_COLOR`/`FORCE_COLOR`. El archivo `logs/bot-YYYY-MM-DD.log` guarda todos los niveles en JSON plano sin ANSI.
+- banner de arranque compacto y enmarcado (`logger.banner`) con versión AssemblyVer, bot, guilds, slash, prefijo y estado de bad/safeMode/panel en lugar de bloques largos de texto.
+- silenciados en consola (movidos a `debug`) los logs rutinarios: `updateChecker` cuando el resultado no cambia entre chequeos, limpieza de persistencia, ejecución de comandos por slash/prefijo, registro de slash commands, disponibilidad de intents, estado inicial de blacklist/slash bad, `runBounded`/`runBucketBounded` completados (salvo `verbose: true`) y comandos `bad` ignorados/denegados/limitados.
+- deduplicación temporal en consola de mensajes idénticos repetidos (20s, con sufijo `(xN)`).
+- respuestas de denegación, límite de uso, comando no encontrado y errores en `index.js` ahora usan embeds (`visuals.deny`/`fail`) en lugar de texto plano.
+
+### Removed
+- `dryrun` eliminado de los slash safe globales (`commands/slash/dryrun.js`), de la ayuda pública y de `ui.commandDescriptions.slash`; sustituido por `/bad_dryrun`.
+
+### Fixed
+- `replyInteraction` en `index.js`: discord.js deja `interaction.deferred = true` tras `editReply`, por lo que una segunda llamada a `ctx.reply` sobrescribía el mensaje anterior en vez de hacer `followUp`; además se enviaba `flags` (EPHEMERAL) en `PATCH` del mensaje original, lo que podía hacer fallar el `editReply` y dejar los comandos sin embed visible. Ahora solo hace `editReply` (sin `flags`) en la primera respuesta tras defer y usa `followUp` después.
+- regex de ID de usuario en `prefix/unban.js` (`/^d{17,20}$/` -> `/^\d{17,20}$/`), que rechazaba cualquier ID válido.
+- slash commands duplicados dentro de `GUILD_ID`: antes `registerSlash` registraba siempre los mismos comandos en global y por guild, y Discord los trata como comandos distintos (IDs distintos, salen dos veces). Ahora hay modos `SLASH_SCOPE`:
+  - `instant` (**default con `GUILD_ID`**): registra todo en global; si los globales en Discord ya coinciden con los locales (comparación normalizada ignorando defaults de Discord como `contexts`), no repite `PUT` global ni crea puente y deja guild en `[]` -> **0 duplicados desde el inicio**. Si hay cambios o faltan globales, pone un **puente temporal de guild** (`SLASH_BRIDGE_CLEANUP_MS`, default 15s, timer `.unref()`) para tenerlos al instante en `GUILD_ID` y luego borra ese puente (`guild.commands.set([])`), quedando solo global. Limpieza autocurativa si el proceso se reinicia antes del timer.
+  - `guild`: normales solo por guild y global solo user-install (`/bad_silentfuck`); limpia los globales que duplicaban.
+  - `global`: todo global y vacía los slash de guild previos en `GUILD_ID` sin puente temporal.
+  - `both`: global + guild fijo (duplicados en `GUILD_ID`).
+  - Se añaden `SLASH_GUILD_IDS`, `SLASH_BRIDGE_CLEANUP_MS` y deduplicación por `type:name` en cada payload.
+- separadores `?` corruptos en textos de embeds de `help`, `ping`, `botinfo`, `userinfo`, `health`, `serverinfo` sustituidos por `·`, y `help` slash más completo (conteos por categoría, permisos y thumbnail).
+
+## [26.12.2] - 2026-12-30
 
 ### Added
 - suite de comandos safe de moderacion real (slash): `timeout`/`untimeout` (`mute`/`unmute`), `softban`, `banlist`, `unbanall`, `case`, `cases`, `reason`, `modstats`, `modlog`, `lockall`, `unlockall`, `nukechannel`, `roleinfo`, `roleadd`, `roleremove`, `createrole`, `deleterole`, `topic`, `channelinfo`, `serverstats`, `whois`, `permissions`, `automodconfig`, `automodwhitelist`, `massnick` (safe, filtrado/acotado).

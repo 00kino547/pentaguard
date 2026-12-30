@@ -26,7 +26,6 @@ module.exports = {
     if (dryRun) {
       return ctx.reply(visuals.info(ctx, visuals.TITLES.dryRun, `Se restaurarian **${channels.length}** canales (${Object.keys(snapshot).length} con snapshot).`, {
         ephemeral: true,
-        banner: false,
       }));
     }
 

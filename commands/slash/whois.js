@@ -29,7 +29,6 @@ module.exports = {
       : [];
     return ctx.reply(
       visuals.info(ctx, "Whois", `${visuals.userTag(member.user || user)} · ${member.displayName || ""}`, {
-        banner: false,
         thumbnail: visuals.memberAvatar(member),
         fields: [
           { name: "ID", value: visuals.inlineCode(member.id), inline: true },

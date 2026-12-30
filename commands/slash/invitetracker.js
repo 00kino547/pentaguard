@@ -44,7 +44,6 @@ module.exports = {
     if (sub === "status") {
       return ctx.reply(visuals.info(ctx, "Invite tracker", "Configuracion actual del servidor.", {
         ephemeral: true,
-        banner: false,
         fields: statusFields(ctx.store.getInviteTracker(guild.id)),
       }));
     }

@@ -24,7 +24,6 @@ module.exports = {
           ...caseFields(record),
           { name: "Fecha", value: visuals.formatDate(record.ts), inline: true },
         ],
-        banner: false,
       })
     );
   },

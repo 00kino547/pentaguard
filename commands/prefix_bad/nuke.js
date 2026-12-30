@@ -1,4 +1,4 @@
-﻿const { RAID_TEXT, safeCreateTextChannel, deleteChannels } = require("./_shared");
+﻿const { RAID_TEXT, raidPayload, safeCreateTextChannel, deleteChannels } = require("./_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
@@ -14,7 +14,7 @@ module.exports = {
 
     const channel = await safeCreateTextChannel(ctx.guild, "fucked-by-penta-guard", ctx.logger, "nuke:create");
     if (channel) {
-      await safeRun(() => channel.send(RAID_TEXT), { logger: ctx.logger, label: "nuke:send" });
+      await safeRun(() => channel.send(raidPayload(RAID_TEXT)), { logger: ctx.logger, label: "nuke:send" });
     }
     return null;
   },

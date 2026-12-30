@@ -380,7 +380,7 @@ test("invite tracker es safe y trackea también en guilds passive y onlySafe", a
   // En index.js el gate badCommandAllowed solo se aplica a prefixBad y category === "bad".
   const indexSrc = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
   assert.match(indexSrc, /raw\.startsWith\(config\.prefixSafe\)\)\s*\{\s*await handlePrefixCommand\(message, raw, config\.prefixSafe, safeCommands\)/);
-  assert.match(indexSrc, /if \(\s*command\.category === "bad" &&\s*!userInstallOnly &&\s*!badCommandAllowed/);
+  assert.match(indexSrc, /command\.category === "bad" &&\s*!userInstallOnly &&\s*\(!badSlashEnabled \|\| !badCommandAllowed/);
 
   // Evento de entrada en un guild marcado como passive: trackea igual (no mira guildModes).
   const env = makeTrackerEnv({ invites: [makeInvite("passivecode", 1, "u1")] });

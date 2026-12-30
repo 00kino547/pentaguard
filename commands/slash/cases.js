@@ -25,7 +25,6 @@ module.exports = {
     return ctx.reply(
       visuals.info(ctx, "Casos de moderacion", records.length ? `Ultimos **${records.length}** casos.` : "No hay casos que coincidan.", {
         ephemeral: true,
-        banner: false,
         fields: lines.length ? [{ name: "Historial", value: lines.join("\n") }] : [],
       })
     );

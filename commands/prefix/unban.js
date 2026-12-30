@@ -12,7 +12,7 @@ module.exports = {
     const denied = (await requireGuild(ctx)) || requirePerms(ctx, ["BAN_MEMBERS"]);
     if (denied) return ctx.reply(denied);
     const id = String((ctx.args && ctx.args[0]) || "").replace(/[<@!>]/g, "").trim();
-    if (!/^d{17,20}$/.test(id)) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `unban <id> [razon]`"));
+    if (!/^\d{17,20}$/.test(id)) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `unban <id> [razon]`"));
     const reason = (ctx.args || []).slice(1).join(" ").trim() || `Unban por ${ctx.user.tag}`;
     const user = await getUser(ctx.client, id, { logger: ctx.logger });
     const ok = await safeRun(() => ctx.guild.members.unban(id, reason).then(() => true), { logger: ctx.logger, label: "prefix:unban" });

@@ -26,7 +26,6 @@ module.exports = {
     if (Boolean(ctx.getBoolean("dry_run", false))) {
       return ctx.reply(visuals.info(ctx, visuals.TITLES.dryRun, `Se recrearia <#${channel.id}> conservando categoria, topic, slowmode y overwrites.`, {
         ephemeral: true,
-        banner: false,
       }));
     }
 

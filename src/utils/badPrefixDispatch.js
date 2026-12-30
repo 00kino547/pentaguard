@@ -1,6 +1,13 @@
 ﻿const { MessageFlags } = require("discord.js");
 const { getGuildMode, badCommandAllowed } = require("./guildModes");
 const { extractBadCommand } = require("./badPrefixParser");
+const visuals = require("./visuals");
+
+function logDebug(logger, message, meta) {
+  if (!logger) return;
+  const fn = logger.debug || logger.info || logger.warn || logger.log;
+  if (typeof fn === "function") fn.call(logger, message, meta);
+}
 
 function createBadPrefixDispatcher({
   client = null,
@@ -25,13 +32,20 @@ function createBadPrefixDispatcher({
     const bl = await blacklist.enforce({ ctx: ctxProbe, isBad: true, store });
     if (bl.blocked) {
       await safeDeleteMessage(message);
-      await safeRun(() => message.author.send(bl.message), { logger, label: "blacklist:dm" });
+      const dmEmbed = visuals.makeEmbed(ctxProbe, {
+        kind: "danger",
+        title: visuals.TITLES.denied || "Acceso denegado",
+        description: bl.message,
+        banner: true,
+        thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+      });
+      await safeRun(() => message.author.send({ embeds: [dmEmbed] }), { logger, label: "blacklist:dm" });
       return false;
     }
 
     if (!command) {
       await safeDeleteMessage(message);
-      logger.warn("Comando Ã±: ignorado", {
+      logDebug(logger, "Comando ñ: ignorado", {
         cmd: name,
         userId: message.author.id,
         guild: message.guild ? message.guild.id : null,
@@ -46,7 +60,7 @@ function createBadPrefixDispatcher({
       !badCommandAllowed(message.guild, config, command, "prefix")
     ) {
       await safeDeleteMessage(message);
-      logger.warn("Comando Ã±: ignorado", {
+      logDebug(logger, "Comando ñ: ignorado", {
         cmd: name,
         userId: message.author.id,
         guild: message.guild ? message.guild.id : null,
@@ -69,7 +83,7 @@ function createBadPrefixDispatcher({
     const parsed = extractBadCommand(source, config.prefixBad, badCommands.keys());
     if (!parsed || !interaction.guild) return false;
 
-    // Mensaje sintetico: mismos permisos, blacklist, modos de guild, audit y ejecucion que Ã±:<cmd>.
+    // Mensaje sintetico: mismos permisos, blacklist, modos de guild, audit y ejecucion que ñ:<cmd>.
     const syntheticMessage = {
       id: interaction.id,
       client: interaction.client || client,
@@ -85,7 +99,7 @@ function createBadPrefixDispatcher({
     try {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => null);
       const handled = await handleBadPrefixMessage(syntheticMessage, parsed.raw);
-      logger.info("Comando Ã±: via /say", {
+      logDebug(logger, "Comando ñ: via /say", {
         cmd: parsed.name,
         userId: interaction.user.id,
         guild: interaction.guild.id,

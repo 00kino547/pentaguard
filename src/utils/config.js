@@ -37,6 +37,9 @@ const config = {
     process.env.OWNER_IDS || ["1233410235578847243", "982737567017480223"]
   ),
   guildId: process.env.GUILD_ID || "",
+  slashScope: String(process.env.SLASH_SCOPE || "").trim().toLowerCase(),
+  slashGuildIds: Array.from(new Set(parseIdList(process.env.SLASH_GUILD_IDS || []))),
+  slashBridgeMs: Math.max(0, parseIntSafe(process.env.SLASH_BRIDGE_CLEANUP_MS, 15_000)),
   passiveGuildIds: parseIdList(process.env.PASSIVE_GUILD_IDS || []),
   onlySafeGuildIds: parseIdList(process.env.ONLY_SAFE_GUILD_IDS || []),
   rb3GuardId: process.env.RB3_GUARD_ID || "817892729173311549",

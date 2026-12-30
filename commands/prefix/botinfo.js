@@ -9,7 +9,7 @@ module.exports = {
   async execute(ctx) {
     const bot = ctx.client.user;
     return ctx.reply(
-      visuals.info(ctx, visuals.TITLES.botInfo, `${visuals.BRAND.name} ? ${visuals.BRAND.tagline}.`, {
+      visuals.info(ctx, visuals.TITLES.botInfo, `${visuals.BRAND.name} · ${visuals.BRAND.tagline}.`, {
         banner: true,
         thumbnail: bot && bot.displayAvatarURL ? bot.displayAvatarURL({ size: 256 }) : visuals.BRAND.iconUrl,
         fields: [

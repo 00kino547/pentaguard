@@ -64,8 +64,8 @@ async function sendTargetDm({ ctx, target, title, description, caseId, moderator
   if (reason) fields.push({ name: LABELS.reason || "Razon", value: visuals.truncate(reason, 1024) });
   if (caseId) fields.push({ name: LABELS.case || "Caso", value: visuals.inlineCode(caseId), inline: true });
 
-  const embed = visuals.dm(ctx, title, description, { fields });
-  const sent = await safeRun(() => user.send(embed), {
+  const dmPayload = visuals.dm(ctx, title, description, { fields });
+  const sent = await safeRun(() => user.send({ embeds: dmPayload.embeds, allowedMentions: { parse: [] } }), {
     logger: ctx.logger,
     label: `modcase:dm:${caseId || "unknown"}`,
     timeoutMs: 5000,
@@ -129,7 +129,7 @@ function recordCase({
       fields: caseFields(record),
       thumbnail: visuals.memberAvatar(target),
     });
-    safeRun(() => channel.send(visuals.payload(embed)), {
+    safeRun(() => channel.send({ embeds: [embed], allowedMentions: { parse: [] } }), {
       logger: ctx.logger,
       label: `modlog:case:${record.id}`,
       timeoutMs: 5000,

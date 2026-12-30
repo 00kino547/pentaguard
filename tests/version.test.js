@@ -59,5 +59,5 @@ test("evaluateVersions detecta updates y versiones atrasadas segun fecha local",
 
 test("readPackageVersion lee la version local del proyecto", () => {
   const parsed = version.readPackageVersion();
-  assert.deepEqual(parsed.parts, [26, 12, 1, 0]);
+  assert.deepEqual(parsed.parts, require("../package.json").version.split(".").map(Number).slice(0, 3).concat(Number(require("../package.json").version.split(".")[3] || 0)));
 });

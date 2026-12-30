@@ -23,7 +23,6 @@ module.exports = {
       return ctx.reply(
         visuals.info(ctx, "Canal de modlog", current ? `Los casos se publican en <#${current}>.` : "Sin canal de modlog configurado.", {
           ephemeral: true,
-          banner: false,
           fields: [{ name: "Canal", value: current ? `<#${current}>` : visuals.LABELS.none, inline: true }],
         })
       );

@@ -18,7 +18,6 @@ module.exports = {
       `${i + 1}. ${visuals.formatDate(w.ts)} · ${visuals.truncate(w.reason, 180)} · ${w.moderatorTag || w.moderatorId || visuals.LABELS.unknown}`
     );
     return ctx.reply(visuals.info(ctx, "Advertencias", warns.length ? `${visuals.userTag(member.user)} tiene **${warns.length}** advertencias activas.` : `${visuals.userTag(member.user)} no tiene advertencias activas.`, {
-      banner: false,
       thumbnail: visuals.memberAvatar(member.user),
       fields: lines.length ? [{ name: "Historial (ultimas 10)", value: lines.join("\n") }] : [],
     }));

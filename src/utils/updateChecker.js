@@ -5,6 +5,7 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const DEFAULT_REFRESH_MS = 3600000;
 
 let lastFailureKey = null;
+let lastSuccessKey = null;
 
 function describeError(error) {
   if (!error) return "error desconocido";
@@ -80,27 +81,38 @@ async function checkForUpdates(options = {}) {
     const evaluation = evaluateVersions({ current, remote, date });
     const result = { ok: true, url, ...evaluation };
 
+    const successKey = [
+      result.status,
+      result.current,
+      result.remote,
+      result.updateAvailable,
+      result.currentDateMatch,
+      result.remoteStale,
+    ].join("|");
+    const repeatSuccess = successKey === lastSuccessKey;
+    lastSuccessKey = successKey;
+
     if (result.updateAvailable) {
-      log("warn", `[updateChecker] nueva version disponible: ${result.current} -> ${result.remote}`, {
+      log(repeatSuccess ? "debug" : "warn", `[updateChecker] nueva version disponible: ${result.current} -> ${result.remote}`, {
         scheme: strings.versionScheme.shortName,
         deviceDate: result.deviceDate,
         url,
       });
     } else {
-      log("info", `[updateChecker] version actual: ${result.current} (remota ${result.remote})`, {
+      log(repeatSuccess ? "debug" : "info", `[updateChecker] version actual: ${result.current} (remota ${result.remote})`, {
         scheme: strings.versionScheme.shortName,
         status: result.status,
         deviceDate: result.deviceDate,
       });
     }
 
-    if (!result.currentDateMatch) {
+    if (!result.currentDateMatch && !repeatSuccess) {
       log("warn", "[updateChecker] la version local no coincide con YY.MM del dispositivo", {
         current: result.current,
         deviceDate: result.deviceDate,
       });
     }
-    if (result.remoteStale) {
+    if (result.remoteStale && !repeatSuccess) {
       log("warn", "[updateChecker] version.txt atrasada respecto a la fecha del dispositivo", {
         remote: result.remote,
         deviceDate: result.deviceDate,

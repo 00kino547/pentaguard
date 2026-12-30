@@ -33,6 +33,17 @@ test("ENABLE_BAD_SLASH_COMMANDS=false disables bad slash commands", () => {
   assert.equal(config.enableBadSlashCommands, false);
 });
 
+test("SLASH_SCOPE, SLASH_GUILD_IDS y SLASH_BRIDGE_CLEANUP_MS se leen desde .env", () => {
+  const config = loadConfigWithEnv({
+    SLASH_SCOPE: "Instant",
+    SLASH_GUILD_IDS: "123, 456 123",
+    SLASH_BRIDGE_CLEANUP_MS: "8000",
+  });
+  assert.equal(config.slashScope, "instant");
+  assert.deepEqual(config.slashGuildIds, ["123", "456"]);
+  assert.equal(config.slashBridgeMs, 8000);
+});
+
 test("PASSIVE_GUILD_IDS builds passiveGuildSet", () => {
   const config = loadConfigWithEnv({ PASSIVE_GUILD_IDS: "123, 456" });
   assert.equal(config.passiveGuildSet.has("123"), true);

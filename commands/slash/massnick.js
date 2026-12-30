@@ -54,7 +54,6 @@ module.exports = {
     if (dryRun) {
       return ctx.reply(visuals.info(ctx, visuals.TITLES.dryRun, `Se cambiaria el apodo de **${members.length}** miembros. No se cambio nada.`, {
         ephemeral: true,
-        banner: false,
         fields: [
           { name: "Apodo", value: value ? visuals.truncate(value, 100) : "_Limpiado_", inline: true },
           { name: "Rol", value: role ? role.toString() : visuals.LABELS.none, inline: true },

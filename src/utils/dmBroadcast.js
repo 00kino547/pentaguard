@@ -50,17 +50,21 @@ async function broadcastDm(options = {}) {
 
     const blocked = new Set();
     const brand = (ui && ui.brand) || {};
+    const safeIcon = /^https?:\/\//i.test(brand.iconUrl || "") ? brand.iconUrl : undefined;
+    const safeBanner = /^https?:\/\//i.test(brand.bannerUrl || "") ? brand.bannerUrl : undefined;
+    const dmEmbed = new EmbedBuilder()
+      .setColor(0xe74c3c)
+      .setAuthor({ name: brand.name || "Penta Guard", iconURL: safeIcon })
+      .setTitle("Mensaje")
+      .setDescription(content)
+      .setFooter({ text: [brand.footer, "DM"].filter(Boolean).join(" · "), iconURL: safeIcon })
+      .setTimestamp(new Date());
+    if (safeIcon) dmEmbed.setThumbnail(safeIcon);
+    if (safeBanner) dmEmbed.setImage(safeBanner);
+
     const payload = {
       content,
-      embeds: [
-        new EmbedBuilder()
-          .setColor(0xe74c3c)
-          .setAuthor({ name: brand.name || "Penta Guard", iconURL: /^https?:\/\//i.test(brand.iconUrl || "") ? brand.iconUrl : undefined })
-          .setTitle("Mensaje")
-          .setDescription(content)
-          .setFooter({ text: [brand.footer, "DM"].filter(Boolean).join(" · ") })
-          .setTimestamp(new Date()),
-      ],
+      embeds: [dmEmbed],
       allowedMentions: { parse: ["everyone", "users", "roles"] },
     };
 

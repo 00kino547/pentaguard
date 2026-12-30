@@ -35,7 +35,6 @@ module.exports = {
       return ctx.reply(
         visuals.info(ctx, visuals.TITLES.dryRun, `Se desbanearian **${targets.length}** usuarios (maximo ${MAX_UNBANS}). No se cambio nada.`, {
           ephemeral: true,
-          banner: false,
         })
       );
     }

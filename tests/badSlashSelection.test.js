@@ -18,9 +18,9 @@ test("con ENABLE_BAD_SLASH_COMMANDS=false solo carga comandos user-install messa
 
 test("con ENABLE_BAD_SLASH_COMMANDS=true carga todo sin duplicados", () => {
   const { commands, definitions } = loadBadSlash({ dir: DIR, badSlashEnabled: true });
-  assert.equal(commands.size, 15);
-  assert.equal(definitions.length, 15);
-  assert.equal(new Set(definitions.map((d) => d.name)).size, 15);
+  assert.equal(commands.size, 16);
+  assert.equal(definitions.length, 16);
+  assert.equal(new Set(definitions.map((d) => d.name)).size, 16);
   assert.ok(definitions.some((d) => d.name === "bad_silentfuck"));
   assert.ok(definitions.some((d) => d.name === "bad_nuke"));
 });

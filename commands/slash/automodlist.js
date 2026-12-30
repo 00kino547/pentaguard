@@ -14,7 +14,6 @@ module.exports = {
     return ctx.reply(
       visuals.info(ctx, "Configuracion de auto-mod", "Reglas activas para este servidor.", {
         ephemeral: true,
-        banner: false,
         fields: [
           { name: "Estado", value: cfg.enabled ? "ACTIVADO" : "DESACTIVADO", inline: true },
           { name: "Anti-spam", value: cfg.antispam === false ? "OFF" : "ON", inline: true },

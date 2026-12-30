@@ -1,5 +1,19 @@
 const { EmbedBuilder, PermissionFlagsBits } = require("discord.js");
 const { safeRun } = require("./apiSafe");
+const visuals = require("./visuals");
+
+function brandEmbed(embed) {
+  const icon = visuals.safeUrl(visuals.BRAND.iconUrl);
+  const banner = visuals.safeUrl(visuals.BRAND.bannerUrl);
+  const prevFooter = embed.data && embed.data.footer && embed.data.footer.text ? embed.data.footer.text : "";
+  const footerText = [prevFooter, visuals.BRAND.footer, visuals.versionText()].filter(Boolean).join(" · ");
+  embed
+    .setAuthor({ name: visuals.BRAND.name, iconURL: icon || undefined })
+    .setFooter({ text: visuals.truncate(footerText, 2048), iconURL: icon || undefined });
+  if (icon && !(embed.data && embed.data.thumbnail)) embed.setThumbnail(icon);
+  if (banner) embed.setImage(banner);
+  return embed;
+}
 
 const COLD_BASELINE_DELAY_MS = 1200;
 const FETCH_TIMEOUT_MS = 12_000;
@@ -121,7 +135,7 @@ function buildJoinLogEmbed({ member, attribution, inviterStats }) {
     .setTimestamp(new Date());
 
   if (member.id) embed.setFooter({ text: `ID: ${member.id}` });
-  return embed;
+  return brandEmbed(embed);
 }
 
 function buildLeaveLogEmbed({ member, record, inviterStats }) {
@@ -164,7 +178,7 @@ function buildLeaveLogEmbed({ member, record, inviterStats }) {
       inline: false,
     });
   }
-  return embed;
+  return brandEmbed(embed);
 }
 
 function buildInvitesEmbed({ user, stats, invitedBy, enabled }) {
@@ -192,7 +206,7 @@ function buildInvitesEmbed({ user, stats, invitedBy, enabled }) {
         : `ID: ${user.id} · Invite tracker desactivado en este servidor`,
     })
     .setTimestamp(new Date());
-  return embed;
+  return brandEmbed(embed);
 }
 
 function buildLeaderboardEmbed(guild, rows) {
@@ -205,6 +219,7 @@ function buildLeaderboardEmbed(guild, rows) {
     .setColor(0xf1c40f)
     .setDescription(lines.length ? lines.join("\n") : "Aún no hay invitaciones registradas.")
     .setTimestamp(new Date());
+  return brandEmbed(embed);
 }
 
 function createInviteTracker(options = {}) {

@@ -159,7 +159,7 @@
     "internalHelpSent": "Help enviado a MD.",
     "internalHelpNoMutual": "No se pudo enviar a MD: sin servidores mutuos o DMs cerrados.",
     "internalHelpFailed": "No se pudo enviar el help a MD.",
-    "internalHelpSlash": "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_silentfuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off",
+    "internalHelpSlash": "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_silentfuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_dryrun /bad_off",
     "helpDescription": "Comandos de moderacion y utilidad disponibles como slash commands.",
     "panel": {
       "title": "Penta Guard Panel",
@@ -233,7 +233,6 @@
         "massnick": "Cambia el apodo de forma masiva (filtrado y acotado).",
         "invite": "Genera el enlace de invitacion del bot.",
         "queue": "Muestra el estado de la cola.",
-        "dryrun": "Simula una accion sin ejecutarla.",
         "backup": "Crea un backup de canales y roles. Solo owners.",
         "restore": "Restaura un backup por ID. Solo owners.",
         "report": "Reporta un usuario al canal de reportes.",

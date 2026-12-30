@@ -26,7 +26,6 @@ module.exports = {
     }
     return ctx.reply(
       visuals.info(ctx, "Permisos efectivos", `Canal <#${ctx.channel ? ctx.channel.id : ctx.guild.id}>.`, {
-        banner: false,
         fields: [
           { name: "Penta Guard", value: botPerms.join("\n"), inline: true },
           { name: "Tu cuenta", value: userPerms.join("\n"), inline: true },

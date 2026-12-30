@@ -19,7 +19,7 @@ test("new slash commands load without collisions", () => {
 
   for (const expected of [
     "backup", "restore", "ticket", "report", "poll", "remind", "temprole",
-    "automod", "automodkeyword", "automodlist", "queue", "dryrun",
+    "automod", "automodkeyword", "automodlist", "queue",
   ]) {
     assert.ok(names.includes(expected), `falta ${expected}`);
     assert.ok(commands.has(expected));
@@ -27,6 +27,7 @@ test("new slash commands load without collisions", () => {
 
   assert.equal(new Set(names).size, names.length);
   assert.equal(names.includes("audit"), false);
+  assert.equal(names.includes("dryrun"), false);
   assert.equal(names.includes("setauditchannel"), false);
 });
 

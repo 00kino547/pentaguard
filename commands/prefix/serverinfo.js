@@ -23,7 +23,7 @@ module.exports = {
           { name: "Owner", value: owner, inline: true },
           { name: "Miembros", value: visuals.inlineCode(g.memberCount), inline: true },
           { name: "Roles", value: visuals.inlineCode(g.roles.cache.size), inline: true },
-          { name: "Canales", value: `Texto: ${text} ? Voz: ${voice} ? Categorias: ${categories}`, inline: false },
+          { name: "Canales", value: `Texto: ${text} · Voz: ${voice} · Categorias: ${categories}`, inline: false },
           { name: "Creado", value: visuals.formatDate(g.createdAt), inline: true },
           { name: "Boosts", value: visuals.inlineCode(g.premiumSubscriptionCount || 0), inline: true },
         ],

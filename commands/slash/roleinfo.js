@@ -21,7 +21,6 @@ module.exports = {
     const perms = KEY_PERMS.filter((p) => role.permissions.has(PermissionFlagsBits[p]));
     return ctx.reply(
       visuals.info(ctx, `Rol: ${role.name}`, "Detalles y permisos clave.", {
-        banner: false,
         fields: [
           { name: "ID", value: visuals.inlineCode(role.id), inline: true },
           { name: "Miembros", value: visuals.inlineCode(role.members ? role.members.size : 0), inline: true },

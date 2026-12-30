@@ -125,7 +125,8 @@ async function runBucketBounded(tasks, action, options = {}) {
     reasons: Object.fromEntries(reasons),
     stoppedByTime,
   };
-  if (logger && typeof logger.info === "function") logger.info(`${label} completado`, result);
+  const logMethod = options.verbose ? "info" : "debug";
+  if (logger && typeof logger[logMethod] === "function") logger[logMethod](`${label} completado`, result);
   return result;
 }
 

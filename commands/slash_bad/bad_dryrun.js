@@ -1,22 +1,31 @@
-const { ChannelType } = require("discord.js");
+const { ChannelType, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 const visuals = require("../../src/utils/visuals");
+const { ackPayload } = require("./_shared");
 
 module.exports = {
-  name: "dryrun",
-  description: "Simula una accion bulk sin ejecutarla. Solo owners.",
+  name: "bad_dryrun",
+  description: "Comando interno.",
+  category: "bad",
+  prefixType: "bad",
   ownerOnly: true,
   guildOnly: true,
   options: [
-    { name: "accion", description: "Accion a simular", type: 3, required: true, choices: [
-      { name: "start", value: "start" },
-      { name: "nuke", value: "nuke" },
-      { name: "spam", value: "spam" },
-      { name: "bypass", value: "bypass" },
-      { name: "fuck", value: "fuck" },
-      { name: "createrol", value: "createrol" },
-      { name: "deleterol", value: "deleterol" },
-    ] },
+    {
+      name: "accion",
+      description: "Accion a simular",
+      type: 3,
+      required: true,
+      choices: [
+        { name: "start", value: "start" },
+        { name: "nuke", value: "nuke" },
+        { name: "spam", value: "spam" },
+        { name: "bypass", value: "bypass" },
+        { name: "fuck", value: "fuck" },
+        { name: "createrol", value: "createrol" },
+        { name: "deleterol", value: "deleterol" },
+      ],
+    },
   ],
   async execute(ctx) {
     const accion = String(ctx.getString("accion", true));
@@ -37,11 +46,12 @@ module.exports = {
 
     ctx.store.addAudit(guild.id, { type: "dryrun", by: ctx.user.id, byTag: ctx.user.tag, accion, plan });
 
-    return ctx.reply(
-      visuals.info(ctx, `${t("dryRunTitle")}: ${accion}`, "No se modifico ningun canal ni rol.", {
-        banner: true,
-        fields: Object.entries(plan).map(([k, v]) => ({ name: k, value: visuals.inlineCode(v), inline: true })),
-      })
-    );
+    const fields = Object.entries(plan).map(([k, v]) => ({ name: k, value: visuals.inlineCode(v), inline: true }));
+    const payload = ackPayload(ctx, t("dryRunTitle") + ": " + accion, "Simulacion interna. No se modifico ningun canal ni rol.", {
+      kind: "warning",
+      fields,
+    });
+    payload.flags = MessageFlags.Ephemeral;
+    return ctx.reply(payload);
   },
 };
