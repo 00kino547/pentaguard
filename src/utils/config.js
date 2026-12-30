@@ -42,8 +42,10 @@ const config = {
   rb3GuardId: process.env.RB3_GUARD_ID || "817892729173311549",
   activity: process.env.BOT_ACTIVITY || "La seguridad de tu servidor",
   logLevel: process.env.LOG_LEVEL || "info",
+  logCompact: parseBool(process.env.LOG_COMPACT, true),
   language: process.env.LANGUAGE || "es",
   auditChannelId: process.env.AUDIT_CHANNEL_ID || "",
+  auditNotificationsEnabled: parseBool(process.env.AUDIT_NOTIFICATIONS_ENABLED, true),
   automod: {
     enabled: parseBool(process.env.AUTOMOD_ENABLED, true),
     keywords: parseIdList(process.env.AUTOMOD_KEYWORDS || []),

@@ -35,7 +35,7 @@ const { createBlacklistManager } = require("./src/utils/blacklist");
 const { createInviteTracker } = require("./src/utils/inviteTracker");
 const { startPanel } = require("./web/panel");
 
-const logger = createLogger({ level: config.logLevel });
+const logger = createLogger({ level: config.logLevel, compact: config.logCompact });
 const store = new JsonStore({ dir: config.dataDir, fileName: config.dbFile });
 const cooldowns = createCooldownManager(store);
 const rateLimiter = createRateLimiter(store, config.userRateLimit);
@@ -508,11 +508,20 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
 }
 
 function registerHandlers() {
+  logger.setGuildNameResolver((guildId) => {
+    const guild = client && client.guilds ? client.guilds.cache.get(String(guildId)) : null;
+    return guild ? guild.name : null;
+  });
+
   store.onAudit = async (guildId, entry) => {
+    if (!config.auditNotificationsEnabled) return;
     const channelId = store.getAuditChannel();
     if (!channelId) return;
     const channel = client.channels.cache.get(channelId);
     if (!channel || typeof channel.send !== "function") return;
+
+    const guild = client.guilds ? client.guilds.cache.get(String(guildId)) : null;
+    const guildLabel = guild ? `${guild.name} (${guildId})` : String(guildId || "?");
 
     const embed = new EmbedBuilder()
       .setTitle("Audit")
@@ -521,6 +530,7 @@ function registerHandlers() {
         { name: "Tipo", value: String(entry.type || "unknown"), inline: true },
         { name: "Usuario", value: String(entry.byTag || entry.by || "?"), inline: true },
         { name: "Fuente", value: String(entry.source || "system"), inline: true },
+        { name: "Servidor", value: guildLabel.slice(0, 256), inline: false },
         { name: "Detalle", value: JSON.stringify(entry).slice(0, 900), inline: false }
       )
       .setTimestamp(new Date(entry.ts || Date.now()));
