@@ -1,5 +1,6 @@
-const { safeRun } = require("../../src/utils/apiSafe");
+const visuals = require("../../src/utils/visuals");
 const { pickMember } = require("../../src/utils/common");
+const { requireGuild, requirePerms, checkAction, finishAction, runAction } = require("../../src/utils/safeCommand");
 
 module.exports = {
   name: "nick",
@@ -8,20 +9,27 @@ module.exports = {
   userPerms: ["MANAGE_NICKNAMES"],
   botPerms: ["MANAGE_NICKNAMES"],
   async execute(ctx) {
+    const denied = (await requireGuild(ctx)) || requirePerms(ctx, ["MANAGE_NICKNAMES"]);
+    if (denied) return ctx.reply(denied);
     const member = pickMember(ctx.message, ctx.args);
-    if (!member) return ctx.reply("Uso: `nick @usuario <apodo|clear>`");
+    if (!member) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `nick @usuario <apodo|clear>`"));
     const nick = (ctx.args.slice(1).join(" ") || "").trim();
-    if (!nick) return ctx.reply("Uso: `nick @usuario <apodo|clear>`");
-    try {
-      const ok = await safeRun(
-        () => member.setNickname(nick.toLowerCase() === "clear" ? null : nick.slice(0, 32), `Nick por ${ctx.user.tag}`).then(() => true),
-        { logger: ctx.logger, label: "prefix:nick" }
-      );
-      if (!ok) return ctx.reply("No pude cambiar el apodo.");
-      return ctx.reply(`Apodo actualizado para ${member.user.tag}.`);
-    } catch (error) {
-      ctx.logger.error("nick fallo", { error: error.message });
-      return ctx.reply("No pude cambiar el apodo.");
-    }
+    if (!nick) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `nick @usuario <apodo|clear>`"));
+    const guard = checkAction(ctx, member, { action: "moderar", botPerm: "ManageNicknames" });
+    if (guard) return ctx.reply(guard);
+    const nextNick = nick.toLowerCase() === "clear" ? null : nick.slice(0, 32);
+    const failure = await runAction(ctx, {
+      label: "prefix:nick",
+      run: () => member.setNickname(nextNick, `Nick por ${ctx.user.tag}`).then(() => true),
+    });
+    if (failure) return ctx.reply(failure);
+    return ctx.reply(finishAction(ctx, {
+      type: "nick",
+      target: member,
+      reason: `Nick por ${ctx.user.tag}`,
+      kind: "info",
+      title: "Apodo actualizado",
+      extra: [{ name: "Nuevo apodo", value: nextNick ? visuals.truncate(nextNick, 100) : "_Limpiado_", inline: true }],
+    }));
   },
 };

@@ -1,4 +1,6 @@
-const { safeRun } = require("../../src/utils/apiSafe");
+const visuals = require("../../src/utils/visuals");
+const { requireGuild, requirePerms, runAction } = require("../../src/utils/safeCommand");
+
 module.exports = {
   name: "lock",
   description: "Bloquea el canal para @everyone.",
@@ -6,11 +8,18 @@ module.exports = {
   userPerms: ["MANAGE_CHANNELS"],
   botPerms: ["MANAGE_CHANNELS"],
   async execute(ctx) {
-    const everyone = ctx.guild.roles.everyone;
-    const ok = await safeRun(
-      () => ctx.channel.permissionOverwrites.edit(everyone, { SendMessages: false }, { reason: `Lock por ${ctx.user.tag}` }),
-      { logger: ctx.logger, label: "prefix:lock" }
-    );
-    return ok ? ctx.reply("Canal bloqueado para @everyone.") : ctx.reply("No pude bloquear el canal.");
+    const denied = (await requireGuild(ctx)) || requirePerms(ctx, ["MANAGE_CHANNELS"]);
+    if (denied) return ctx.reply(denied);
+    const failure = await runAction(ctx, {
+      label: "prefix:lock",
+      run: () => ctx.channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: false }, { reason: `Lock por ${ctx.user.tag}` }),
+    });
+    if (failure) return ctx.reply(failure);
+    return ctx.reply(visuals.action(ctx, {
+      kind: "warning",
+      title: "Canal bloqueado",
+      description: `<#${ctx.channel.id}> ya no permite enviar mensajes a @everyone.`,
+      moderator: visuals.userTag(ctx.user),
+    }));
   },
 };

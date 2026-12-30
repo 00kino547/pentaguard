@@ -1,5 +1,6 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const visuals = require("../../src/utils/visuals");
 
 module.exports = {
   name: "poll",
@@ -16,21 +17,24 @@ module.exports = {
     const opcion2 = String(ctx.getString("opcion2", true)).slice(0, 80);
     const id = `p_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    const embed = new EmbedBuilder()
-      .setTitle(pregunta)
-      .setColor(0x9b59b6)
-      .addFields(
+    const embed = visuals.makeEmbed(ctx, {
+      kind: "purple",
+      title: pregunta,
+      description: "Vota usando los botones de abajo.",
+      banner: true,
+      fields: [
         { name: "1", value: opcion1, inline: false },
-        { name: "2", value: opcion2, inline: false }
-      )
-      .setFooter({ text: `ID: ${id}` });
+        { name: "2", value: opcion2, inline: false },
+      ],
+      footer: `ID: ${id}`,
+    });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`poll_vote:${id}:0`).setLabel(opcion1).setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(`poll_vote:${id}:1`).setLabel(opcion2).setStyle(ButtonStyle.Secondary)
     );
 
-    const sent = await ctx.reply({ embeds: [embed], components: [row], fetchReply: true });
+    const sent = await ctx.reply({ ...visuals.payload(embed), components: [row], fetchReply: true });
 
     ctx.store.addPoll(ctx.guild.id, {
       id,
@@ -42,7 +46,6 @@ module.exports = {
       by: ctx.user.id,
       ts: Date.now(),
     });
-
     ctx.store.addAudit(ctx.guild.id, {
       type: "poll_create",
       by: ctx.user.id,
@@ -50,6 +53,6 @@ module.exports = {
       pollId: id,
     });
 
-    return ctx.reply({ content: t("pollCreated", id), flags: MessageFlags.Ephemeral });
+    return ctx.reply(visuals.success(ctx, t("pollCreated", id), "La encuesta ya esta activa.", { ephemeral: true }));
   },
 };

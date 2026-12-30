@@ -17,12 +17,16 @@ function listJsFiles(dir) {
 
 function loadPrefixedCommands(dir, defaults = {}) {
   const commands = new Collection();
+  let ui = {};
+  try { ui = require("./strings").ui || {}; } catch (_) {}
+  const descs = (ui.commandDescriptions && ui.commandDescriptions.prefix) || {};
   for (const file of listJsFiles(dir)) {
     delete require.cache[require.resolve(file)];
     const command = require(file);
     if (!command || !command.name || typeof command.execute !== "function") continue;
     command.category = command.category || defaults.category || "general";
     command.prefixType = command.prefixType || defaults.prefixType || "safe";
+    if (descs[command.name]) command.description = descs[command.name];
     commands.set(command.name.toLowerCase(), command);
     if (Array.isArray(command.aliases)) {
       for (const alias of command.aliases) {
@@ -36,10 +40,14 @@ function loadPrefixedCommands(dir, defaults = {}) {
 function loadSlashCommands(dir) {
   const commands = new Collection();
   const definitions = [];
+  let ui = {};
+  try { ui = require("./strings").ui || {}; } catch (_) {}
+  const descs = (ui.commandDescriptions && ui.commandDescriptions.slash) || {};
   for (const file of listJsFiles(dir)) {
     delete require.cache[require.resolve(file)];
     const command = require(file);
     if (!command || !command.name || !command.description || typeof command.execute !== "function") continue;
+    if (descs[command.name]) command.description = descs[command.name];
     commands.set(command.name.toLowerCase(), command);
     const def = command.data
       ? (typeof command.data.toJSON === "function" ? command.data.toJSON() : command.data)

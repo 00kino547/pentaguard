@@ -1,3 +1,4 @@
+const visuals = require("../../src/utils/visuals");
 const { pickMember } = require("../../src/utils/common");
 
 module.exports = {
@@ -12,6 +13,12 @@ module.exports = {
       if (member) user = member.user;
     }
     const url = user.displayAvatarURL({ size: 1024 });
-    return ctx.reply(url);
+    return ctx.reply(
+      visuals.info(ctx, `Avatar de ${user.tag}`, "Imagen de perfil en alta resolucion.", {
+        banner: false,
+        image: url,
+        thumbnail: url,
+      })
+    );
   },
 };

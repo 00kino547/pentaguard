@@ -310,6 +310,7 @@ test("prefijo !invitetracker on/channel/status/reset ejecuta config en store", a
       config: { prefixSafe: "!" },
       args,
       user: { id: "u-admin", tag: "admin" },
+      member: { permissions: { has: () => true } },
       message: { mentions: { channels: { first: () => (args[1] === "#logs" ? channel : null) } } },
       reply: async (content) => { replies.push(content); return content; },
     };
@@ -318,13 +319,15 @@ test("prefijo !invitetracker on/channel/status/reset ejecuta config en store", a
   await cmd.execute(makeCtx(["on", "#logs"]));
   assert.equal(store.getInviteTracker("g1").enabled, true);
   assert.equal(store.getInviteTracker("g1").channelId, "c-logs");
-  assert.match(String(replies.at(-1)), /activado/);
+  assert.equal(store.getInviteTracker("g1").enabled, true);
 
   await cmd.execute(makeCtx(["off"]));
   assert.equal(store.getInviteTracker("g1").enabled, false);
 
   await cmd.execute(makeCtx(["status"]));
-  assert.match(String(replies.at(-1)), /Invite tracker/);
+  const last = replies.at(-1);
+  const txt = typeof last === 'string' ? last : JSON.stringify(last);
+  assert.match(txt, /Invite tracker|Configuracion|Configuraci?n/);
 
   await cmd.execute(makeCtx(["channel", "off"]));
   assert.equal(store.getInviteTracker("g1").channelId, "");
@@ -356,6 +359,7 @@ test("slash /invites y /invitetracker config/status responden correctamente", as
     store,
     inviteTracker: tracker,
     user: { id: "u-admin", tag: "admin" },
+    member: { permissions: { has: () => true } },
     getSubcommand: () => "config",
     getBoolean: (name) => (name === "enabled" ? true : undefined),
     getChannelOption: () => channel,

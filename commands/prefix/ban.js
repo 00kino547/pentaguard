@@ -1,5 +1,6 @@
-const { safeRun } = require("../../src/utils/apiSafe");
+const visuals = require("../../src/utils/visuals");
 const { pickMember } = require("../../src/utils/common");
+const { requireGuild, requirePerms, checkAction, finishAction, runAction } = require("../../src/utils/safeCommand");
 
 module.exports = {
   name: "ban",
@@ -8,17 +9,22 @@ module.exports = {
   userPerms: ["BAN_MEMBERS"],
   botPerms: ["BAN_MEMBERS"],
   async execute(ctx) {
+    const denied = (await requireGuild(ctx)) || requirePerms(ctx, ["BAN_MEMBERS"]);
+    if (denied) return ctx.reply(denied);
     const member = pickMember(ctx.message, ctx.args);
-    if (!member) return ctx.reply("Uso: `ban @usuario [razon]`");
-    if (!member.bannable) return ctx.reply("No puedo banear a ese miembro.");
+    if (!member) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `ban @usuario [razon]`"));
     const reason = (ctx.args || []).slice(1).join(" ").trim() || `Ban por ${ctx.user.tag}`;
-    try {
-      const ok = await safeRun(() => member.ban({ reason }).then(() => true), { logger: ctx.logger, label: "prefix:ban" });
-      if (!ok) return ctx.reply("No pude banear al miembro.");
-      return ctx.reply(`Baneado: ${member.user.tag}`);
-    } catch (error) {
-      ctx.logger.error("ban fallo", { error: error.message });
-      return ctx.reply("No pude banear al miembro.");
-    }
+    const guard = checkAction(ctx, member, { action: "banear", botPerm: "BanMembers" });
+    if (guard) return ctx.reply(guard);
+    const failure = await runAction(ctx, { label: "prefix:ban", run: () => member.ban({ reason }).then(() => true) });
+    if (failure) return ctx.reply(failure);
+    return ctx.reply(finishAction(ctx, {
+      type: "ban",
+      target: member,
+      reason,
+      kind: "danger",
+      title: "Miembro baneado",
+      dm: { title: "Has sido baneado", description: `Fuiste baneado de **${ctx.guild.name}**.` },
+    }));
   },
 };

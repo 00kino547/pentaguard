@@ -3,6 +3,7 @@ const path = require("path");
 const config = require("./config");
 
 const GUILD_ARRAY_KEYS = [
+  "cases",
   "warnings",
   "modlog",
   "notes",
@@ -95,7 +96,11 @@ class JsonStore {
       g.automod = { enabled: false, keywords: [], maxMentions: 0 };
     }
     if (!Array.isArray(g.automod.keywords)) g.automod.keywords = [];
+    if (!Array.isArray(g.automod.whitelistRoles)) g.automod.whitelistRoles = [];
+    if (!Array.isArray(g.automod.whitelistChannels)) g.automod.whitelistChannels = [];
     if (g.reportChannelId === undefined) g.reportChannelId = "";
+    if (g.modlogChannelId === undefined) g.modlogChannelId = "";
+    if (!g.channelLocks || typeof g.channelLocks !== "object" || Array.isArray(g.channelLocks)) g.channelLocks = {};
     if (!g.inviteTracker || typeof g.inviteTracker !== "object") {
       g.inviteTracker = { enabled: false, channelId: "", stats: {}, invited: {} };
     }
@@ -136,6 +141,28 @@ class JsonStore {
     g.reportChannelId = channelId ? String(channelId) : "";
     this.saveSoon();
     return g.reportChannelId;
+  }
+
+  setChannelLockSnapshot(guildId, snapshot) {
+    const g = this._ensureGuild(guildId);
+    g.channelLocks = snapshot && typeof snapshot === "object" ? snapshot : {};
+    this.saveSoon();
+    return g.channelLocks;
+  }
+
+  getChannelLockSnapshot(guildId) {
+    return this._ensureGuild(guildId).channelLocks || {};
+  }
+
+  getModlogChannel(guildId) {
+    return this._ensureGuild(guildId).modlogChannelId || null;
+  }
+
+  setModlogChannel(guildId, channelId) {
+    const g = this._ensureGuild(guildId);
+    g.modlogChannelId = channelId ? String(channelId) : "";
+    this.saveSoon();
+    return g.modlogChannelId;
   }
 
   getAuditChannel() {
@@ -328,6 +355,76 @@ class JsonStore {
     t.doneAt = Date.now();
     this.saveSoon();
     return true;
+  }
+
+  addCase(guildId, entry = {}) {
+    const g = this._ensureGuild(guildId);
+    const next = Math.max(Number(g.caseSeq) || 0, g.cases.length ? Math.max(...g.cases.map((c) => Number(c.caseNumber) || 0)) : 0) + 1;
+    g.caseSeq = next;
+    const record = {
+      id: String(next).padStart(4, "0"),
+      caseNumber: next,
+      type: String(entry.type || "case").slice(0, 40),
+      userId: entry.userId ? String(entry.userId) : null,
+      userTag: entry.userTag ? String(entry.userTag).slice(0, 128) : null,
+      moderatorId: entry.moderatorId ? String(entry.moderatorId) : null,
+      moderatorTag: entry.moderatorTag ? String(entry.moderatorTag).slice(0, 128) : null,
+      reason: entry.reason ? String(entry.reason).slice(0, 1000) : null,
+      durationMs: entry.durationMs == null ? null : Number(entry.durationMs),
+      expiresAt: entry.expiresAt == null ? null : Number(entry.expiresAt),
+      extra: entry.extra && typeof entry.extra === "object" ? entry.extra : {},
+      ts: Number(entry.ts) || Date.now(),
+    };
+    g.cases.push(record);
+    if (g.cases.length > 1000) g.cases = g.cases.slice(-1000);
+    this.saveSoon();
+    return record;
+  }
+
+  getCase(guildId, id) {
+    const g = this._ensureGuild(guildId);
+    const key = String(id == null ? "" : id).replace(/^#/, "").trim();
+    if (!key) return null;
+    const numeric = Number(key);
+    return g.cases.find((c) => c.id === key || c.caseNumber === numeric) || null;
+  }
+
+  listCases(guildId, { userId = null, type = null, limit = 25 } = {}) {
+    const g = this._ensureGuild(guildId);
+    const max = Math.max(1, Math.min(100, Number(limit) || 25));
+    return g.cases
+      .filter((c) => (!userId || c.userId === String(userId)) && (!type || c.type === type))
+      .slice(-max)
+      .reverse();
+  }
+
+  updateCaseReason(guildId, id, reason) {
+    const record = this.getCase(guildId, id);
+    if (!record) return null;
+    record.reason = String(reason == null ? "" : reason).trim().slice(0, 1000) || null;
+    record.updatedAt = Date.now();
+    this.saveSoon();
+    return record;
+  }
+
+  caseStats(guildId, days = 30) {
+    const g = this._ensureGuild(guildId);
+    const cutoff = Date.now() - Math.max(1, Math.min(365, Number(days) || 30)) * 86_400_000;
+    const recent = g.cases.filter((c) => Number(c.ts || 0) >= cutoff);
+    const byType = {};
+    const byModerator = {};
+    for (const c of recent) {
+      byType[c.type] = (byType[c.type] || 0) + 1;
+      const mod = c.moderatorTag || c.moderatorId || "unknown";
+      byModerator[mod] = (byModerator[mod] || 0) + 1;
+    }
+    return {
+      total: recent.length,
+      allTime: g.cases.length,
+      days: Math.max(1, Math.min(365, Number(days) || 30)),
+      byType,
+      byModerator,
+    };
   }
 
   getAutomod(guildId) {
@@ -533,6 +630,8 @@ class JsonStore {
           changed = true;
           continue;
         }
+        // Historial de moderacion: no se purga por retencion corta.
+        if (key === "cases" || key === "modlog" || key === "audit") continue;
         const before = guild[key].length;
         guild[key] = guild[key].filter((item) => {
           const rawTs = item && (item.ts || item.createdAt || item.at || 0);

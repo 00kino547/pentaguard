@@ -1,4 +1,5 @@
-const { MessageFlags } = require("discord.js");
+const { ackPayload } = require("./_shared");
+
 module.exports = {
   name: "bad_off",
   description: "Comando interno.",
@@ -12,7 +13,7 @@ module.exports = {
       guild: ctx.guild ? ctx.guild.id : null,
     });
 
-    await ctx.reply({ content: "Apagando bot...", flags: MessageFlags.Ephemeral }).catch(() => null);
+    await ctx.reply(ackPayload(ctx, "Apagando bot", "Cerrando sesion.", { kind: "warning" })).catch(() => null);
 
     try {
       ctx.client.destroy();

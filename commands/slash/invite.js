@@ -1,18 +1,11 @@
-const { PermissionsBitField, MessageFlags } = require("discord.js");
+const { PermissionsBitField } = require("discord.js");
+const visuals = require("../../src/utils/visuals");
 
 const NEEDED_PERMISSIONS = [
-  "ViewChannel",
-  "SendMessages",
-  "ReadMessageHistory",
-  "ManageMessages",
-  "ManageChannels",
-  "ManageRoles",
-  "ManageNicknames",
-  "KickMembers",
-  "BanMembers",
-  "ManageGuild",
-  "AddReactions",
-  "UseExternalEmojis",
+  "ViewChannel", "SendMessages", "ReadMessageHistory", "ManageMessages",
+  "ManageChannels", "ManageRoles", "ManageNicknames", "KickMembers",
+  "BanMembers", "ManageGuild", "AddReactions", "UseExternalEmojis",
+  "ModerateMembers",
 ];
 
 module.exports = {
@@ -23,7 +16,11 @@ module.exports = {
     const url =
       `https://discord.com/oauth2/authorize?client_id=${ctx.client.user.id}` +
       `&scope=bot%20applications.commands&permissions=${permissions}`;
-
-    return ctx.reply({ content: url, flags: MessageFlags.Ephemeral });
+    return ctx.reply(
+      visuals.info(ctx, "Invitar a Penta Guard", "Agrega el bot a tu servidor con los permisos de moderacion recomendados.", {
+        banner: true,
+        fields: [{ name: "Enlace de invitacion", value: url }],
+      })
+    );
   },
 };

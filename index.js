@@ -35,6 +35,7 @@ const { t } = require("./src/utils/i18n");
 const strings = require("./src/utils/strings");
 const { startUpdateChecker } = require("./src/utils/updateChecker");
 const { readPackageVersion, deviceDateComponents } = require("./src/utils/version");
+const visuals = require("./src/utils/visuals");
 const { getUser, getMember, safeRun, runBounded } = require("./src/utils/apiSafe");
 const { handleRb3Guard } = require("./src/utils/rb3Guard");
 const { createBlacklistManager } = require("./src/utils/blacklist");
@@ -315,6 +316,13 @@ async function runAutomod(message) {
     const cfg = store.getAutomod(message.guild.id);
     if (!config.automod.enabled || !cfg.enabled) return;
 
+    const whitelistRoles = Array.isArray(cfg.whitelistRoles) ? cfg.whitelistRoles : [];
+    const whitelistChannels = Array.isArray(cfg.whitelistChannels) ? cfg.whitelistChannels : [];
+    if (whitelistChannels.includes(message.channel.id)) return;
+    if (message.member && message.member.roles && message.member.roles.cache &&
+        message.member.roles.cache.some((role) => whitelistRoles.includes(role.id))) return;
+    if (config.ownerSet.has(String(message.author.id))) return;
+
     const content = String(message.content || "").toLowerCase();
     const reasons = [];
     const keywords = [
@@ -327,18 +335,34 @@ async function runAutomod(message) {
     if (keywords.some((word) => content.includes(word))) reasons.push("keyword");
 
     const mentions = message.mentions && message.mentions.users ? message.mentions.users.size : 0;
-    if (config.automod.maxMentions > 0 && mentions > config.automod.maxMentions) {
+    if (cfg.antiMentions !== false && config.automod.maxMentions > 0 && mentions > config.automod.maxMentions) {
       reasons.push("mass-mentions");
     }
+    if (cfg.antiInvites !== false && /(?:discord\.gg|discord\.com\/invite)\//i.test(content)) {
+      reasons.push("invite");
+    }
+    if (cfg.antiLinks !== false && /https?:\/\//i.test(content) &&
+        !/(?:discord\.com\/invite|discord\.gg)\//i.test(content)) {
+      reasons.push("links");
+    }
 
-    const rate = store.hitRateLimit(
-      message.author.id,
-      1000,
-      config.automod.maxMessagesPerSecond,
-      Date.now(),
-      "automod"
-    );
-    if (!rate.allowed) reasons.push("spam");
+    if (cfg.antispam !== false) {
+      const rate = store.hitRateLimit(
+        message.author.id,
+        1000,
+        config.automod.maxMessagesPerSecond,
+        Date.now(),
+        "automod"
+      );
+      if (!rate.allowed) reasons.push("spam");
+    }
+
+    if (cfg.antiRaid !== false) {
+      const windowMs = Math.max(1000, Math.min(60_000, Number(cfg.raidWindowMs) || 10_000));
+      const threshold = Math.max(3, Math.min(50, Number(cfg.raidThreshold) || 8));
+      const raid = store.hitRateLimit("__guild__", windowMs, threshold, Date.now(), `raid:${message.guild.id}`);
+      if (!raid.allowed) reasons.push("raid");
+    }
 
     if (!reasons.length) return;
 
@@ -377,18 +401,18 @@ async function handleButton(interaction) {
 
     if (kind === "ticket_close") {
       const guild = interaction.guild;
-      if (!guild) return interaction.reply({ content: t("guildOnly"), flags: MessageFlags.Ephemeral });
+      if (!guild) return interaction.reply(visuals.deny({ guild: null, user: interaction.user }, visuals.TITLES.denied, t("guildOnly")));
 
       const ticket = store.getTicket(guild.id, id);
       if (!ticket || ticket.closed) {
-        return interaction.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
+        return interaction.reply(visuals.fail({ guild, user: interaction.user }, visuals.TITLES.error, t("notFound")));
       }
 
       const canClose =
         ticket.userId === interaction.user.id ||
         Boolean(interaction.member && interaction.member.permissions.has(PermissionFlagsBits.ManageChannels));
       if (!canClose) {
-        return interaction.reply({ content: t("ownerOnly"), flags: MessageFlags.Ephemeral });
+        return interaction.reply(visuals.deny({ guild, user: interaction.user }, visuals.TITLES.denied, "No tienes permiso para cerrar este ticket."));
       }
 
       store.closeTicket(guild.id, id, interaction.user.id);
@@ -405,30 +429,42 @@ async function handleButton(interaction) {
         byTag: interaction.user.tag,
         channelId: id,
       });
-      return interaction.reply({ content: t("ticketClosed"), flags: MessageFlags.Ephemeral });
+      return interaction.reply(visuals.success({ guild, user: interaction.user }, "Ticket cerrado", t("ticketClosed"), { ephemeral: true }));
     }
 
     if (kind === "poll_vote") {
       const option = Number(parts[2]);
       if (!Number.isInteger(option) || option < 0 || option > 1) {
-        return interaction.reply({ content: t("invalidAmount"), flags: MessageFlags.Ephemeral });
+        return interaction.reply(visuals.deny({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.denied, t("invalidAmount")));
       }
       const poll = store.votePoll(interaction.guild.id, id, interaction.user.id, option);
-      if (!poll) return interaction.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
-      store.addAudit(interaction.guild.id, {
-        type: "poll_vote",
-        by: interaction.user.id,
-        byTag: interaction.user.tag,
-        pollId: id,
-        option,
+      if (!poll) return interaction.reply(visuals.fail({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.error, t("notFound")));
+
+      const counts = [0, 0];
+      for (const v of Object.values(poll.votes || {})) {
+        if (v === 0 || v === 1) counts[v] += 1;
+      }
+
+      const embed = visuals.makeEmbed({ guild: interaction.guild }, {
+        kind: "purple",
+        title: poll.question || "Encuesta",
+        banner: true,
+        fields: [
+          { name: poll.options?.[0] || "Opcion 1", value: `${counts[0]} voto(s)`, inline: true },
+          { name: poll.options?.[1] || "Opcion 2", value: `${counts[1]} voto(s)`, inline: true },
+        ],
+        footer: `ID: ${poll.id}`,
       });
-      return interaction.reply({ content: t("done"), flags: MessageFlags.Ephemeral });
+      await interaction.update({ embeds: [embed] });
+      return;
     }
+
+    return interaction.reply(visuals.fail({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.error, t("error")));
   } catch (error) {
-    logger.error("handleButton fallo", { error: error.message });
+    logger.error("button handler fallo", { error: error.message });
     try {
-      if (interaction.isRepliable()) {
-        await interaction.reply({ content: t("error"), flags: MessageFlags.Ephemeral });
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply(visuals.fail({ guild: interaction.guild, user: interaction.user }, visuals.TITLES.error, t("error")));
       }
     } catch (_) {}
   }

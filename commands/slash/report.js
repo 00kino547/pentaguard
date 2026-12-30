@@ -1,6 +1,6 @@
 const { safeRun } = require("../../src/utils/apiSafe");
-const { EmbedBuilder, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const visuals = require("../../src/utils/visuals");
 
 module.exports = {
   name: "report",
@@ -23,7 +23,6 @@ module.exports = {
       targetTag: target.tag,
       reason,
     });
-
     ctx.store.addAudit(ctx.guild.id, {
       type: "report",
       by: ctx.user.id,
@@ -34,25 +33,26 @@ module.exports = {
 
     const reportChannelId = ctx.store.getReportChannel(ctx.guild.id);
     const channel = reportChannelId ? ctx.client.channels.cache.get(reportChannelId) : null;
+    const embed = visuals.makeEmbed(ctx, {
+      kind: "warning",
+      title: "Reporte recibido",
+      thumbnail: target.displayAvatarURL ? target.displayAvatarURL({ size: 128 }) : null,
+      fields: [
+        { name: "Reportado", value: visuals.userTag(target), inline: false },
+        { name: "Razon", value: reason, inline: false },
+        { name: "Reportado por", value: visuals.userTag(ctx.user), inline: false },
+      ],
+    });
 
     if (!channel || typeof channel.send !== "function") {
-      return ctx.reply({
-        content: `${t("reportSent")} (configura el canal con \`/setreportchannel\`).`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return ctx.reply(
+        visuals.success(ctx, t("reportSent"), "Configura el canal con `/setreportchannel` para recibir los reportes.", {
+          ephemeral: true,
+        })
+      );
     }
 
-    const embed = new EmbedBuilder()
-      .setTitle("Reporte recibido")
-      .setColor(0xe67e22)
-      .addFields(
-        { name: "Reportado", value: `${target.tag} (${target.id})`, inline: false },
-        { name: "Razon", value: reason, inline: false },
-        { name: "Reportado por", value: `${ctx.user.tag} (${ctx.user.id})`, inline: false }
-      )
-      .setTimestamp(new Date());
-
-    await safeRun(() => channel.send({ embeds: [embed] }), { logger: ctx.logger, label: "slash:report:send" });
-    return ctx.reply({ content: t("reportSent"), flags: MessageFlags.Ephemeral });
+    await safeRun(() => channel.send(visuals.payload(embed)), { logger: ctx.logger, label: "slash:report:send" });
+    return ctx.reply(visuals.success(ctx, t("reportSent"), "El equipo de moderacion ha sido notificado.", { ephemeral: true }));
   },
 };

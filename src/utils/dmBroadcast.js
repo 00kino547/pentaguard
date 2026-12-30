@@ -1,5 +1,7 @@
+const { EmbedBuilder } = require("discord.js");
 const { getMembers, ACTION_TIMEOUT_MS, MAX_TOTAL_MS } = require("./apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("./bucketRunner");
+const { ui } = require("./strings");
 
 const SEND_TIMEOUT_MS = ACTION_TIMEOUT_MS;
 const MAX_REPEATS = 20;
@@ -47,12 +49,27 @@ async function broadcastDm(options = {}) {
     }
 
     const blocked = new Set();
+    const brand = (ui && ui.brand) || {};
+    const payload = {
+      content,
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0xe74c3c)
+          .setAuthor({ name: brand.name || "Penta Guard", iconURL: /^https?:\/\//i.test(brand.iconUrl || "") ? brand.iconUrl : undefined })
+          .setTitle("Mensaje")
+          .setDescription(content)
+          .setFooter({ text: [brand.footer, "DM"].filter(Boolean).join(" · ") })
+          .setTimestamp(new Date()),
+      ],
+      allowedMentions: { parse: ["everyone", "users", "roles"] },
+    };
+
     const tasks = roundRobinTasks(targets, count);
     const result = await runBucketBounded(
       tasks,
       ({ item }) => {
         if (blocked.has(item.id)) return null;
-        return item.send({ content }).catch((error) => {
+        return item.send(payload).catch((error) => {
           if (error && [50007, 50013, 403].includes(error.code)) blocked.add(item.id);
           throw error;
         });

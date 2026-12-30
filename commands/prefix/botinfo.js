@@ -1,5 +1,5 @@
-const { EmbedBuilder } = require("discord.js");
 const { formatDuration } = require("../../src/utils/common");
+const visuals = require("../../src/utils/visuals");
 
 module.exports = {
   name: "botinfo",
@@ -7,22 +7,20 @@ module.exports = {
   description: "Muestra informacion del bot.",
   guildOnly: false,
   async execute(ctx) {
-    const embed = new EmbedBuilder()
-      .setTitle("Bot Info")
-      .setColor(0x3498db)
-      .addFields(
-        { name: "Bot", value: `${ctx.client.user.tag} (${ctx.client.user.id})`, inline: true },
-        { name: "Uptime", value: formatDuration(ctx.client.uptime || 0), inline: true },
-        { name: "Guilds", value: String(ctx.client.guilds.cache.size), inline: true },
-        { name: "Usuarios (cache)", value: String(ctx.client.users.cache.size), inline: true },
-        {
-          name: "Comandos slash",
-          value: String([...ctx.slashCommands.values()].filter((c) => c.category !== "bad").length),
-          inline: true,
-        },
-        { name: "Comandos prefijo", value: String(ctx.safeCommands.size), inline: true }
-      )
-      .setTimestamp(new Date());
-    return ctx.reply({ embeds: [embed] });
+    const bot = ctx.client.user;
+    return ctx.reply(
+      visuals.info(ctx, visuals.TITLES.botInfo, `${visuals.BRAND.name} ? ${visuals.BRAND.tagline}.`, {
+        banner: true,
+        thumbnail: bot && bot.displayAvatarURL ? bot.displayAvatarURL({ size: 256 }) : visuals.BRAND.iconUrl,
+        fields: [
+          { name: "Bot", value: bot ? `${bot.tag} (${visuals.inlineCode(bot.id)})` : visuals.LABELS.unknown, inline: true },
+          { name: "Version", value: visuals.inlineCode(visuals.versionText()), inline: true },
+          { name: "Uptime", value: formatDuration(ctx.client.uptime || 0), inline: true },
+          { name: "Servidores", value: visuals.inlineCode(ctx.client.guilds.cache.size), inline: true },
+          { name: "Usuarios (cache)", value: visuals.inlineCode(ctx.client.users.cache.size), inline: true },
+          { name: "Ping API", value: `${Math.round(ctx.client.ws.ping || 0)}ms`, inline: true },
+        ],
+      })
+    );
   },
 };

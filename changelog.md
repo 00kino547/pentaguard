@@ -15,6 +15,21 @@ A partir de `26.12.1` Penta Guard no usa SemVer. Usa **AssemblyVer** (Four-Part 
 Ejemplos: `26.12.1` equivale a `26.12.1.0`; `26.12.1.1` es el primer parche de esa entrega.
 No es SemVer: los dos primeros componentes son cronológicos y el orden se decide por fecha del dispositivo/servidor, no por compatibilidad de API. El nombre **AssemblyVer** toma "Assembly versioning" (el formato de 4 partes de .NET/Windows PE) y lo hace pronunciable junto a SemVer, con alias `4-part versioning`, `Assembly versioning` y `File version`. Los textos del esquema viven en `config.json`.
 
+## [Unreleased]
+
+### Added
+- suite de comandos safe de moderacion real (slash): `timeout`/`untimeout` (`mute`/`unmute`), `softban`, `banlist`, `unbanall`, `case`, `cases`, `reason`, `modstats`, `modlog`, `lockall`, `unlockall`, `nukechannel`, `roleinfo`, `roleadd`, `roleremove`, `createrole`, `deleterole`, `topic`, `channelinfo`, `serverstats`, `whois`, `permissions`, `automodconfig`, `automodwhitelist`, `massnick` (safe, filtrado/acotado).
+- `src/utils/visuals.js` (embeds/brand/banner/icono/footer AssemblyVer), `src/utils/safeCommand.js` (guards/permisos/acciones), `src/utils/modCases.js` (cases, modlog channel, DM, warnings activas), `src/utils/duration.js`, shim `src/utils/modEmbeds.js`.
+- cases persistentes en store (`cases/caseSeq/modlogChannelId/channelLocks`), whitelist de automod por rol/canal, y stats.
+- assets regenerables: `assets/pentaguard-banner.png` (compacto) y `assets/pentaguard-logo.png` via `scripts/generateAssets.js`; brand URLs en config.json.
+
+### Changed
+- todos los comandos safe (slash y prefix) y `/bad_*` responden con embeds consistentes (brand, campos, thumbnails/banners donde aplica); botones ticket/poll en embeds.
+- automod respeta toggles (antiInvites/antiLinks/antiMentions/antispam/antiRaid), whitelist roles/canales y bypass de owners.
+- `/purge` con filtros (user/bots/links/contains) y `dry_run`; `warn` con case/expiracion/umbral configurable; `kick/ban/unban/nick/role/slowmode/lock/unlock` con cases+DM/embeds.
+- descripciones de comandos y textos del panel web movidos a `config.json` (`ui.commandDescriptions`, `ui.panel`); loader aplica descripciones centralizadas.
+- `README.md` y `tasks.md` actualizados al set de moderacion real.
+
 ## [26.12.1] - 2026-12-30
 
 ### Added

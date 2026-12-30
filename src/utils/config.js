@@ -81,6 +81,16 @@ const config = {
     autoEnforce: parseBool(process.env.BLACKLIST_AUTO_ENFORCE_ENABLED, true),
     supportContact: process.env.BLACKLIST_SUPPORT_CONTACT || "el soporte del bot",
   },
+  moderation: {
+    warnThreshold: Math.max(0, parseIntSafe(process.env.WARN_THRESHOLD, 0)),
+    warnThresholdAction: ["timeout", "kick", "ban"].includes(String(process.env.WARN_THRESHOLD_ACTION || "").toLowerCase())
+      ? String(process.env.WARN_THRESHOLD_ACTION).toLowerCase()
+      : "timeout",
+    warnThresholdMinutes: Math.max(1, parseIntSafe(process.env.WARN_THRESHOLD_MINUTES, 60)),
+    warnThresholdBanDays: Math.max(0, Math.min(7, parseIntSafe(process.env.WARN_THRESHOLD_BAN_DAYS, 1))),
+    warnExpireDays: Math.max(0, parseIntSafe(process.env.WARN_EXPIRE_DAYS, 0)),
+    modlogChannelId: process.env.MODLOG_CHANNEL_ID || "",
+  },
   jobsIntervalMs: Math.max(5000, parseIntSafe(process.env.JOBS_INTERVAL_MS, 30000)),
   safeMode: parseBool(process.env.SAFE_MODE, false),
   disableBadCommands: parseBool(process.env.DISABLE_BAD_COMMANDS, false),

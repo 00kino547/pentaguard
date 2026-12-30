@@ -1,5 +1,6 @@
 const { MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const visuals = require("../../src/utils/visuals");
 
 function serializeOverwrites(overwrites) {
   if (!overwrites || !overwrites.cache) return [];
@@ -18,7 +19,6 @@ module.exports = {
   guildOnly: true,
   async execute(ctx) {
     await ctx.defer({ flags: MessageFlags.Ephemeral });
-
     const guild = ctx.guild;
     const channels = guild.channels.cache.map((channel) => ({
       name: channel.name,
@@ -30,7 +30,6 @@ module.exports = {
       nsfw: Boolean(channel.nsfw),
       overwrites: serializeOverwrites(channel.permissionOverwrites),
     }));
-
     const roles = guild.roles.cache
       .filter((role) => role.id !== guild.id)
       .map((role) => ({
@@ -48,7 +47,6 @@ module.exports = {
       channels,
       roles,
     });
-
     ctx.store.addAudit(guild.id, {
       type: "backup",
       by: ctx.user.id,
@@ -56,6 +54,15 @@ module.exports = {
       backupId: backup.id,
     });
 
-    return ctx.reply({ content: t("backupDone", backup.id), flags: MessageFlags.Ephemeral });
+    return ctx.reply(
+      visuals.success(ctx, "Backup guardado", t("backupDone", backup.id), {
+        ephemeral: true,
+        fields: [
+          { name: "ID", value: visuals.inlineCode(backup.id), inline: true },
+          { name: "Canales", value: visuals.inlineCode(channels.length), inline: true },
+          { name: "Roles", value: visuals.inlineCode(roles.length), inline: true },
+        ],
+      })
+    );
   },
 };

@@ -1,5 +1,5 @@
 const { MessageFlags } = require("discord.js");
-const { RAID_SILENT_FUCK_TEXT } = require("./_shared");
+const { RAID_SILENT_FUCK_TEXT, raidPayload } = require("./_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
 
 // Discord limita a 5 follow-ups por interaccion cuando la app solo es user-install
@@ -7,8 +7,6 @@ const { safeRun } = require("../../src/utils/apiSafe");
 const MIN_MESSAGES = 1;
 const MAX_MESSAGES = 5;
 const DEFAULT_MESSAGES = 5;
-const MENTION_MENTIONS = { parse: ["everyone"], repliedUser: false };
-const NO_MENTIONS = { parse: [], repliedUser: false };
 
 function stripMentions(content) {
   return content.replace(/@everyone/g, "").replace(/[ \t]{2,}/g, " ").trim();
@@ -16,19 +14,15 @@ function stripMentions(content) {
 
 async function sendRaidMessage(ctx, content, index) {
   const interaction = ctx.interaction;
-  const send = (text, allowedMentions) => {
-    const payload = {
-      content: text,
-      flags: 0,
-      allowedMentions,
-    };
+  const send = (text, mentions) => {
+    const payload = raidPayload(text, { mentions, ctx });
     if (interaction && typeof interaction.followUp === "function") {
       return interaction.followUp(payload);
     }
     return ctx.reply(payload);
   };
 
-  const sent = await safeRun(() => send(content, MENTION_MENTIONS), {
+  const sent = await safeRun(() => send(content, true), {
     logger: ctx.logger,
     label: `slash_bad_silentfuck:followup:${index}`,
     timeoutMs: 8000,
@@ -36,7 +30,7 @@ async function sendRaidMessage(ctx, content, index) {
   if (sent !== null) return true;
 
   // Sin permiso MentionEveryone (o bloqueo de @everyone del guild): envia el mismo mensaje sin la mencion.
-  const fallbackSent = await safeRun(() => send(stripMentions(content), NO_MENTIONS), {
+  const fallbackSent = await safeRun(() => send(stripMentions(content), false), {
     logger: ctx.logger,
     label: `slash_bad_silentfuck:followup_nomention:${index}`,
     timeoutMs: 8000,

@@ -1,4 +1,5 @@
-const { EmbedBuilder, ChannelType } = require("discord.js");
+const { ChannelType } = require("discord.js");
+const visuals = require("../../src/utils/visuals");
 
 module.exports = {
   name: "serverinfo",
@@ -11,21 +12,22 @@ module.exports = {
     const text = channels.filter((c) => c.type === ChannelType.GuildText).size;
     const voice = channels.filter((c) => c.type === ChannelType.GuildVoice).size;
     const categories = channels.filter((c) => c.type === ChannelType.GuildCategory).size;
-    const owner = g.ownerId ? `<@${g.ownerId}> (${g.ownerId})` : "Desconocido";
-    const embed = new EmbedBuilder()
-      .setTitle("Server Info")
-      .setColor(0x9b59b6)
-      .setThumbnail(g.iconURL({ size: 256 }))
-      .addFields(
-        { name: "Nombre", value: g.name, inline: true },
-        { name: "ID", value: g.id, inline: true },
-        { name: "Owner", value: owner, inline: true },
-        { name: "Miembros", value: String(g.memberCount), inline: true },
-        { name: "Roles", value: String(g.roles.cache.size), inline: true },
-        { name: "Canales", value: `Texto: ${text} | Voz: ${voice} | Cat: ${categories}`, inline: false },
-        { name: "Creado", value: g.createdAt ? g.createdAt.toISOString().slice(0, 10) : "N/A", inline: true }
-      )
-      .setTimestamp(new Date());
-    return ctx.reply({ embeds: [embed] });
+    const owner = g.ownerId ? `<@${g.ownerId}> (${visuals.inlineCode(g.ownerId)})` : visuals.LABELS.unknown;
+    return ctx.reply(
+      visuals.info(ctx, visuals.TITLES.serverInfo, g.description ? visuals.truncate(g.description, 300) : undefined, {
+        banner: true,
+        thumbnail: g.iconURL({ size: 256 }),
+        fields: [
+          { name: "Nombre", value: visuals.truncate(g.name, 256), inline: true },
+          { name: "ID", value: visuals.inlineCode(g.id), inline: true },
+          { name: "Owner", value: owner, inline: true },
+          { name: "Miembros", value: visuals.inlineCode(g.memberCount), inline: true },
+          { name: "Roles", value: visuals.inlineCode(g.roles.cache.size), inline: true },
+          { name: "Canales", value: `Texto: ${text} ? Voz: ${voice} ? Categorias: ${categories}`, inline: false },
+          { name: "Creado", value: visuals.formatDate(g.createdAt), inline: true },
+          { name: "Boosts", value: visuals.inlineCode(g.premiumSubscriptionCount || 0), inline: true },
+        ],
+      })
+    );
   },
 };

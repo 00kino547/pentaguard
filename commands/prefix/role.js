@@ -1,5 +1,6 @@
-const { safeRun } = require("../../src/utils/apiSafe");
-const { pickMember, pickRole } = require("../../src/utils/common");
+const visuals = require("../../src/utils/visuals");
+const { pickMember } = require("../../src/utils/common");
+const { requireGuild, requirePerms, checkAction, finishAction, runAction } = require("../../src/utils/safeCommand");
 
 module.exports = {
   name: "role",
@@ -8,36 +9,37 @@ module.exports = {
   userPerms: ["MANAGE_ROLES"],
   botPerms: ["MANAGE_ROLES"],
   async execute(ctx) {
-    const action = (ctx.args[0] || "").toLowerCase();
-    if (!["add", "remove"].includes(action)) return ctx.reply("Uso: `role add|remove @usuario @rol`");
+    const denied = (await requireGuild(ctx)) || requirePerms(ctx, ["MANAGE_ROLES"]);
+    if (denied) return ctx.reply(denied);
+    const action = String((ctx.args && ctx.args[0]) || "").toLowerCase();
+    if (!["add", "remove"].includes(action)) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `role add|remove @usuario @rol`"));
 
-    const member = pickMember(ctx.message, ctx.args.slice(1));
-    // Para rol, reparseamos desde args quitando la acción y el miembro mencionado por posición simple.
-    const roleArgSource = ctx.message;
+    const member = pickMember(ctx.message, (ctx.args || []).slice(1));
     let role = ctx.message.mentions.roles.size > 1 ? ctx.message.mentions.roles.last() : ctx.message.mentions.roles.first();
     if (!role) {
-      // fallback: intenta por nombre/id en el resto del texto
-      const raw = (ctx.args.slice(2).join(" ") || "").trim();
+      const raw = ((ctx.args || []).slice(2).join(" ") || "").trim();
       if (raw) {
         const id = raw.replace(/[<@&>]/g, "");
         role = ctx.guild.roles.cache.get(id) || ctx.guild.roles.cache.find((r) => r.name.toLowerCase() === raw.toLowerCase());
       }
     }
-    if (!member || !role) return ctx.reply("Uso: `role add|remove @usuario @rol`");
-    if (!role.editable) return ctx.reply("No puedo gestionar ese rol (jerarquia/permisos).");
-
-    try {
-      if (action === "add") {
-        const ok = await safeRun(() => member.roles.add(role, `Role add por ${ctx.user.tag}`).then(() => true), { logger: ctx.logger, label: "prefix:role:add" });
-        if (!ok) return ctx.reply("No pude modificar roles.");
-        return ctx.reply(`Rol agregado a ${member.user.tag}: ${role.name}`);
-      }
-      const ok = await safeRun(() => member.roles.remove(role, `Role remove por ${ctx.user.tag}`).then(() => true), { logger: ctx.logger, label: "prefix:role:remove" });
-      if (!ok) return ctx.reply("No pude modificar roles.");
-      return ctx.reply(`Rol quitado a ${member.user.tag}: ${role.name}`);
-    } catch (error) {
-      ctx.logger.error("role fallo", { error: error.message });
-      return ctx.reply("No pude modificar roles.");
-    }
+    if (!member || !role) return ctx.reply(visuals.deny(ctx, visuals.TITLES.denied, "Uso: `role add|remove @usuario @rol`"));
+    if (!role.editable) return ctx.reply(visuals.fail(ctx, visuals.TITLES.error, "No puedo gestionar ese rol (jerarquia/permisos)."));
+    const guard = checkAction(ctx, member, { action: "moderar", botPerm: "ManageRoles" });
+    if (guard) return ctx.reply(guard);
+    const reason = `Rol ${action} por ${ctx.user.tag}`;
+    const failure = await runAction(ctx, {
+      label: `prefix:role:${action}`,
+      run: () => (action === "add" ? member.roles.add(role, reason) : member.roles.remove(role, reason)).then(() => true),
+    });
+    if (failure) return ctx.reply(failure);
+    return ctx.reply(finishAction(ctx, {
+      type: `role_${action}`,
+      target: member,
+      reason,
+      kind: action === "add" ? "success" : "warning",
+      title: action === "add" ? "Rol agregado" : "Rol removido",
+      extra: [{ name: "Rol", value: role.toString(), inline: true }],
+    }));
   },
 };

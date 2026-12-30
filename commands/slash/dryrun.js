@@ -1,5 +1,6 @@
-const { ChannelType, MessageFlags } = require("discord.js");
+const { ChannelType } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
+const visuals = require("../../src/utils/visuals");
 
 module.exports = {
   name: "dryrun",
@@ -34,18 +35,13 @@ module.exports = {
       deleterol: { rolesBorrados: roles },
     }[accion] || {};
 
-    ctx.store.addAudit(guild.id, {
-      type: "dryrun",
-      by: ctx.user.id,
-      byTag: ctx.user.tag,
-      accion,
-      plan,
-    });
+    ctx.store.addAudit(guild.id, { type: "dryrun", by: ctx.user.id, byTag: ctx.user.tag, accion, plan });
 
-    const lines = Object.entries(plan).map(([k, v]) => `- ${k}: ${v}`);
-    return ctx.reply({
-      content: `**${t("dryRunTitle")}: ${accion}**\n${lines.join("\n")}\n\nNo se cambio nada.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return ctx.reply(
+      visuals.info(ctx, `${t("dryRunTitle")}: ${accion}`, "No se modifico ningun canal ni rol.", {
+        banner: true,
+        fields: Object.entries(plan).map(([k, v]) => ({ name: k, value: visuals.inlineCode(v), inline: true })),
+      })
+    );
   },
 };

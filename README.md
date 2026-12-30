@@ -1,6 +1,6 @@
 ﻿# Penta Guard Bot
 
-Bot de Discord basado en `discord.js` v14. Versión `26.12.1` (**AssemblyVer**, `YY.MM.DROP.PATCH`).
+Bot de Discord basado en discord.js v14. Version 26.12.2 (**AssemblyVer**, YY.MM.DROP.PATCH).
 
 ## Incluye
 - Comandos seguros por prefijo (`!` por defecto) y slash commands (`/`)
@@ -30,7 +30,7 @@ Bot de Discord basado en `discord.js` v14. Versión `26.12.1` (**AssemblyVer**, 
 `config.json` contiene **solo strings y metadatos de texto**: i18n (`es`/`en`), mensajes de raid, nombres de canal/rol, razones de audit, textos de UI, esquema de versionado y URL del update checker. Cambia textos ahí sin tocar código.
 
 ### Versionado AssemblyVer
-`26.12.1` sigue **AssemblyVer** (Four-Part Date Versioning, estilo `System.Version` de Windows/.NET), no SemVer: `YY.MM.DROP.PATCH` anclado a la fecha del dispositivo/servidor (`26` = 2026, `12` = diciembre, `1` = entrega, `PATCH` = 0 si se omite). Detalles en `changelog.md` y `config.json → versionScheme`.
+`26.12.2` sigue **AssemblyVer** (Four-Part Date Versioning, estilo `System.Version` de Windows/.NET), no SemVer: `YY.MM.DROP.PATCH` anclado a la fecha del dispositivo/servidor (`26` = 2026, `12` = diciembre, `1` = entrega, `PATCH` = 0 si se omite). Detalles en `changelog.md` y `config.json → versionScheme`.
 
 ### Update checker
 Al arrancar (y cada hora) se consulta `https://pentaguard.dexlunmc.com/version.txt`, se compara con la versión de `package.json` usando AssemblyVer y la fecha local, y se avisa en logs si hay versión nueva. No descarga código ni reinicia el bot. URL y tiempos se ajustan en `config.json → updateChecker`.
@@ -96,9 +96,12 @@ docker compose up -d --build
 ```
 
 ## Comandos seguros (`!` y `/`)
-- Utilidad: `help`, `ping`, `uptime`, `botinfo`, `serverinfo`, `userinfo`, `avatar`, `membercount`, `invites`, `invitetracker`, `health`, `queue`, `invite`
-- Moderación: `say`, `purge`, `kick`, `ban`, `unban`, `slowmode`, `lock`, `unlock`, `role`, `nick`, `warn`, `warnings`, `clearwarnings`, `temprole`
-- Sistema: `backup`, `restore`, `ticket`, `report`, `poll`, `remind`, `automod`, `automodkeyword`, `automodlist`, `dryrun`, `setreportchannel`, `invite`
+- Utilidad: `help`, `ping`, `uptime`, `botinfo`, `serverinfo`/`serverstats`, `userinfo`/`whois`, `avatar`, `membercount`, `invites`, `invitetracker`, `health`, `queue`, `invite`, `channelinfo`, `permissions`
+- Moderacion: `say`, `purge`, `kick`, `ban`, `unban`, `softban`, `timeout`/`mute`, `untimeout`/`unmute`, `slowmode`, `lock`, `unlock`, `lockall`, `unlockall`, `nukechannel`, `role`, `roleinfo`, `roleadd`, `roleremove`, `createrole`, `deleterole`, `nick`, `massnick`, `warn`, `warnings`, `clearwarnings`, `temprole`, `topic`, `banlist`, `unbanall`
+- Casos/auditoria: `case`, `cases`, `reason`, `modstats`, `modlog`
+- Sistema: `backup`, `restore`, `ticket` (open/claim/add/remove/transcript/limit), `report`, `poll`, `remind`, `automod`, `automodconfig`, `automodwhitelist`, `automodkeyword`, `automodlist`, `dryrun`, `setreportchannel`
+
+Los comandos safe responden con embeds profesionales (brand/banner/icono configurables en `config.json` -> `ui.brand`). Los `/bad_*` tambien usan embeds.
 
 ### Invite tracker (safe, por guild)
 - Funciona en cualquier guild (incluidos `PASSIVE_GUILD_IDS` y `ONLY_SAFE_GUILD_IDS`) cuando está activado en ese servidor. Por defecto viene desactivado por guild.
@@ -260,3 +263,4 @@ Opciones en `.env`:
 - **Protección contra respuestas basura**: si la URL devuelve HTML (página de error/proxy), vacío o 0 user IDs válidos, lo rechaza como fallo de descarga y **no sobrescribe** el archivo local ni borra los IDs en memoria. Si todos los remotos fallan, mantiene la lista anterior y/o archivo local (`local-fallback`).
 - **Metadata local**: se guarda en `data/blacklist-global-bot.txt.meta.json` (`BLACKLIST_META_FILE` para cambiarlo; está bajo `data/` ignorado por git). Guarda hashes, ETags y último commit SHA para auto-reparar el archivo local si alguien lo edita a mano.
 - En consola/audit log el arranque muestra `Blacklist refrescada` con `status`, `hashMatch`, `commitSha` e `ids`.
+

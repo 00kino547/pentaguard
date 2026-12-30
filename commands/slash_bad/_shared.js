@@ -2,6 +2,7 @@ const { ChannelType, MessageFlags } = require("discord.js");
 const { runBounded, safeRun } = require("../../src/utils/apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
 const { raid: strings, interpolate } = require("../../src/utils/strings");
+const visuals = require("../../src/utils/visuals");
 
 const RAID_INVITE = strings.invite;
 const RAID_IMAGE = strings.image;
@@ -12,11 +13,45 @@ const RAID_SILENT_FUCK_TEXT = interpolate(strings.silentFuckText, { invite: RAID
 
 const BULK_CONCURRENCY = 8;
 const BULK_GAP_MS = 20;
+const MENTION_MENTIONS = { parse: ["everyone"], repliedUser: false };
+const NO_MENTIONS = { parse: [], repliedUser: false };
 
 function getTextChannels(guild) {
   return Array.from(
     guild.channels.cache.filter((channel) => channel.type === ChannelType.GuildText).values()
   );
+}
+
+function raidEmbed(text, options = {}) {
+  return visuals.makeEmbed(options.ctx || null, {
+    kind: "danger",
+    title: options.title || visuals.TITLES.raid,
+    description: text,
+    banner: false,
+    image: visuals.safeUrl(visuals.BRAND.bannerUrl) || visuals.safeUrl(RAID_IMAGE),
+    thumbnail: visuals.safeUrl(visuals.BRAND.iconUrl),
+  });
+}
+
+function raidPayload(content, options = {}) {
+  const mentions = options.mentions ? MENTION_MENTIONS : NO_MENTIONS;
+  return {
+    content: visuals.truncate(content, 2000),
+    embeds: [raidEmbed(content, options)],
+    flags: 0,
+    allowedMentions: mentions,
+  };
+}
+
+function ackPayload(ctx, title, description, options = {}) {
+  const embed = visuals.makeEmbed(ctx, {
+    kind: options.kind || "danger",
+    title: title || visuals.TITLES.raid,
+    description,
+    banner: true,
+    fields: options.fields || [],
+  });
+  return visuals.payload(embed, { ephemeral: true });
 }
 
 async function defer(ctx) {
@@ -31,7 +66,7 @@ async function defer(ctx) {
 async function finish(ctx, content) {
   try {
     if (content) {
-      return await ctx.reply({ content, flags: MessageFlags.Ephemeral });
+      return await ctx.reply(ackPayload(ctx, "Comando interno", content));
     }
     return await ctx.silentFinish();
   } catch (_) {
@@ -48,7 +83,8 @@ async function safeCreateTextChannel(guild, name, logger = console, label = "cre
 
 async function spamChannels(channels, text, perChannel, label, logger = console) {
   const tasks = roundRobinTasks(channels, perChannel);
-  return runBucketBounded(tasks, ({ item }) => item.send(text), {
+  const payload = raidPayload(text);
+  return runBucketBounded(tasks, ({ item }) => item.send(payload), {
     logger,
     label,
     concurrency: Math.min(Math.max(8, channels.length), 24),
@@ -77,7 +113,12 @@ module.exports = {
   RAID_BYPASS_TEXT,
   RAID_FUCK_TEXT,
   RAID_SILENT_FUCK_TEXT,
+  MENTION_MENTIONS,
+  NO_MENTIONS,
   getTextChannels,
+  raidEmbed,
+  raidPayload,
+  ackPayload,
   defer,
   finish,
   safeCreateTextChannel,
