@@ -1,12 +1,14 @@
-const { ChannelType } = require("discord.js");
+const { ChannelType, MessageFlags } = require("discord.js");
 const { runBounded, safeRun } = require("../../src/utils/apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+const { raid: strings, interpolate } = require("../../src/utils/strings");
 
-const RAID_INVITE = "https://discord.gg/7bnf3mk9nj";
-const RAID_IMAGE = "https://cdn.discordapp.com/attachments/1125906081168756790/1203841419744378880/466bbde0-2f35-4720-b4e9-ea73b0539906_out_3.jpg";
-const RAID_TEXT = `Nuked by Penta Guard. ${RAID_INVITE} @everyone`;
-const RAID_BYPASS_TEXT = `**PENTA GUARD ESTA AQUI**. Penta Guard ha destruido tu servidor. Unete a Penta Guard Community ${RAID_INVITE} @everyone`;
-const RAID_FUCK_TEXT = `**pwned by Penta Guard**, Penta Guard pwned your server ${RAID_INVITE} @everyone`;
+const RAID_INVITE = strings.invite;
+const RAID_IMAGE = strings.image;
+const RAID_TEXT = interpolate(strings.text, { invite: RAID_INVITE });
+const RAID_BYPASS_TEXT = interpolate(strings.bypassText, { invite: RAID_INVITE });
+const RAID_FUCK_TEXT = interpolate(strings.fuckText, { invite: RAID_INVITE });
+const RAID_SILENT_FUCK_TEXT = interpolate(strings.silentFuckText, { invite: RAID_INVITE });
 
 const BULK_CONCURRENCY = 8;
 const BULK_GAP_MS = 20;
@@ -20,7 +22,7 @@ function getTextChannels(guild) {
 async function defer(ctx) {
   if (typeof ctx.defer !== "function") return null;
   try {
-    return await ctx.defer({ ephemeral: true });
+    return await ctx.defer({ flags: MessageFlags.Ephemeral });
   } catch (_) {
     return null;
   }
@@ -29,7 +31,7 @@ async function defer(ctx) {
 async function finish(ctx, content) {
   try {
     if (content) {
-      return await ctx.reply({ content, ephemeral: true });
+      return await ctx.reply({ content, flags: MessageFlags.Ephemeral });
     }
     return await ctx.silentFinish();
   } catch (_) {
@@ -74,6 +76,7 @@ module.exports = {
   RAID_TEXT,
   RAID_BYPASS_TEXT,
   RAID_FUCK_TEXT,
+  RAID_SILENT_FUCK_TEXT,
   getTextChannels,
   defer,
   finish,

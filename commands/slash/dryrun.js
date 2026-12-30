@@ -1,4 +1,4 @@
-const { ChannelType } = require("discord.js");
+const { ChannelType, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -45,7 +45,7 @@ module.exports = {
     const lines = Object.entries(plan).map(([k, v]) => `- ${k}: ${v}`);
     return ctx.reply({
       content: `**${t("dryRunTitle")}: ${accion}**\n${lines.join("\n")}\n\nNo se cambio nada.`,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

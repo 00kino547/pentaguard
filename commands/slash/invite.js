@@ -1,4 +1,4 @@
-const { PermissionsBitField } = require("discord.js");
+const { PermissionsBitField, MessageFlags } = require("discord.js");
 
 const NEEDED_PERMISSIONS = [
   "ViewChannel",
@@ -24,6 +24,6 @@ module.exports = {
       `https://discord.com/oauth2/authorize?client_id=${ctx.client.user.id}` +
       `&scope=bot%20applications.commands&permissions=${permissions}`;
 
-    return ctx.reply({ content: url, ephemeral: true });
+    return ctx.reply({ content: url, flags: MessageFlags.Ephemeral });
   },
 };

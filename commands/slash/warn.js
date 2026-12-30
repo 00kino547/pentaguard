@@ -1,4 +1,4 @@
-const { PermissionFlagsBits } = require("discord.js");
+const { PermissionFlagsBits, MessageFlags } = require("discord.js");
 
 module.exports = {
   name: "warn",
@@ -8,9 +8,9 @@ module.exports = {
     { name: "razon", description: "Razon", type: 3, required: false }
   ],
   async execute(ctx) {
-    if (!ctx.guild) return ctx.reply({ content: "Solo en servidores.", ephemeral: true });
+    if (!ctx.guild) return ctx.reply({ content: "Solo en servidores.", flags: MessageFlags.Ephemeral });
     if (!ctx.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
-      return ctx.reply({ content: "Te falta permiso: MANAGE_MESSAGES", ephemeral: true });
+      return ctx.reply({ content: "Te falta permiso: MANAGE_MESSAGES", flags: MessageFlags.Ephemeral });
     }
     const user = ctx.getUserOption("usuario", true);
     const reason = String(ctx.getString("razon") || "Sin razon").slice(0, 300);

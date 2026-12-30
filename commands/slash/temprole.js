@@ -1,4 +1,4 @@
-const { PermissionFlagsBits } = require("discord.js");
+const { PermissionFlagsBits, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 const { getMember, safeRun } = require("../../src/utils/apiSafe");
 
@@ -15,7 +15,7 @@ module.exports = {
   ],
   async execute(ctx) {
     if (!ctx.member.permissions.has(PermissionFlagsBits.ManageRoles)) {
-      return ctx.reply({ content: t("needPerms", ["MANAGE_ROLES"]), ephemeral: true });
+      return ctx.reply({ content: t("needPerms", ["MANAGE_ROLES"]), flags: MessageFlags.Ephemeral });
     }
 
     const user = ctx.getUserOption("usuario", true);
@@ -23,14 +23,14 @@ module.exports = {
     const minutos = Number(ctx.getInteger("minutos", true));
 
     if (!user || !role || !role.editable) {
-      return ctx.reply({ content: t("notFound"), ephemeral: true });
+      return ctx.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
     }
     if (!Number.isFinite(minutos) || minutos < 1 || minutos > 10080) {
-      return ctx.reply({ content: t("invalidAmount"), ephemeral: true });
+      return ctx.reply({ content: t("invalidAmount"), flags: MessageFlags.Ephemeral });
     }
 
     const member = await getMember(ctx.guild, user.id, { logger: ctx.logger });
-    if (!member) return ctx.reply({ content: t("notFound"), ephemeral: true });
+    if (!member) return ctx.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
 
     await safeRun(() => member.roles.add(role, `temprole por ${ctx.user.tag}`), {
       logger: ctx.logger,
@@ -57,6 +57,6 @@ module.exports = {
       until,
     });
 
-    return ctx.reply({ content: t("tempRoleSet", new Date(until).toISOString()), ephemeral: true });
+    return ctx.reply({ content: t("tempRoleSet", new Date(until).toISOString()), flags: MessageFlags.Ephemeral });
   },
 };

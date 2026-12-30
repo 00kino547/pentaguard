@@ -1,11 +1,11 @@
-const { EmbedBuilder, ChannelType } = require("discord.js");
+const { EmbedBuilder, ChannelType, MessageFlags } = require("discord.js");
 
 module.exports = {
   name: "serverinfo",
   description: "Muestra informacion del servidor.",
   async execute(ctx) {
     const g = ctx.guild;
-    if (!g) return ctx.reply({ content: "Este comando solo funciona en servidores.", ephemeral: true });
+    if (!g) return ctx.reply({ content: "Este comando solo funciona en servidores.", flags: MessageFlags.Ephemeral });
     const channels = g.channels.cache;
     const text = channels.filter((c) => c.type === ChannelType.GuildText).size;
     const voice = channels.filter((c) => c.type === ChannelType.GuildVoice).size;

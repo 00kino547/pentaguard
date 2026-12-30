@@ -1,4 +1,4 @@
-const { PermissionFlagsBits } = require("discord.js");
+const { PermissionFlagsBits, MessageFlags } = require("discord.js");
 const { getMember, safeRun } = require("../../src/utils/apiSafe");
 
 module.exports = {
@@ -10,15 +10,15 @@ module.exports = {
     { name: "rol", description: "Rol", type: 8, required: true },
   ],
   async execute(ctx) {
-    if (!ctx.guild) return ctx.reply({ content: "Solo en servidores.", ephemeral: true });
-    if (!ctx.member.permissions.has(PermissionFlagsBits.ManageRoles)) return ctx.reply({ content: "Te falta permiso: MANAGE_ROLES", ephemeral: true });
+    if (!ctx.guild) return ctx.reply({ content: "Solo en servidores.", flags: MessageFlags.Ephemeral });
+    if (!ctx.member.permissions.has(PermissionFlagsBits.ManageRoles)) return ctx.reply({ content: "Te falta permiso: MANAGE_ROLES", flags: MessageFlags.Ephemeral });
     const action = String(ctx.getOption("accion"));
     const userId = String(ctx.getOption("usuario"));
     const roleId = String(ctx.getOption("rol"));
     const member = await getMember(ctx.guild, userId, { logger: ctx.logger });
     const role = ctx.guild.roles.cache.get(roleId);
-    if (!member || !role) return ctx.reply({ content: "No encontre usuario o rol.", ephemeral: true });
-    if (!role.editable) return ctx.reply({ content: "No puedo gestionar ese rol.", ephemeral: true });
+    if (!member || !role) return ctx.reply({ content: "No encontre usuario o rol.", flags: MessageFlags.Ephemeral });
+    if (!role.editable) return ctx.reply({ content: "No puedo gestionar ese rol.", flags: MessageFlags.Ephemeral });
 
     const result = await safeRun(
       () =>
@@ -29,6 +29,6 @@ module.exports = {
     );
     return result
       ? ctx.reply({ content: `Rol ${action === "add" ? "agregado" : "quitado"} a ${member.user.tag}: ${role.name}` })
-      : ctx.reply({ content: "No pude modificar roles.", ephemeral: true });
+      : ctx.reply({ content: "No pude modificar roles.", flags: MessageFlags.Ephemeral });
   },
 };

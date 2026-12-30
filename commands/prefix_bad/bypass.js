@@ -1,7 +1,6 @@
-﻿const { getTextChannels, spamChannels } = require("./_shared");
+﻿const { RAID_BYPASS_TEXT, getTextChannels, spamChannels } = require("./_shared");
 const { runBounded } = require("../../src/utils/apiSafe");
-
-const RAID_BYPASS_TEXT = `**PENTA GUARD ESTA AQUI**. Penta Guard ha destruido tu servidor. Unete a Penta Guard Community https://discord.gg/7bnf3mk9nj @everyone`;
+const { raid: strings } = require("../../src/utils/strings");
 const MESSAGES_PER_CHANNEL = 10;
 
 module.exports = {
@@ -13,7 +12,7 @@ module.exports = {
     ctx.logger.warn("bad:bypass ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
     const channels = getTextChannels(ctx.guild);
 
-    await runBounded(channels, (channel) => channel.setName("bypassed-by-penta-guard"), {
+    await runBounded(channels, (channel) => channel.setName(strings.channelNames.bypass), {
       logger: ctx.logger,
       label: "bypass:rename"
     });

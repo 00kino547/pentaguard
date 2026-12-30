@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 function serializeOverwrites(overwrites) {
@@ -16,7 +17,7 @@ module.exports = {
   ownerOnly: true,
   guildOnly: true,
   async execute(ctx) {
-    await ctx.defer({ ephemeral: true });
+    await ctx.defer({ flags: MessageFlags.Ephemeral });
 
     const guild = ctx.guild;
     const channels = guild.channels.cache.map((channel) => ({
@@ -55,6 +56,6 @@ module.exports = {
       backupId: backup.id,
     });
 
-    return ctx.reply({ content: t("backupDone", backup.id), ephemeral: true });
+    return ctx.reply({ content: t("backupDone", backup.id), flags: MessageFlags.Ephemeral });
   },
 };

@@ -74,9 +74,11 @@ const config = {
     commitCheck: parseBool(process.env.BLACKLIST_COMMIT_CHECK, true),
     refreshMs: Math.max(60_000, parseIntSafe(process.env.BLACKLIST_REFRESH_MS, 10 * 60 * 1000)),
     timeoutMs: Math.max(1000, parseIntSafe(process.env.BLACKLIST_TIMEOUT_MS, 8000)),
-    // true: banea en guild al detectar usuario blacklisteado. false: solo bloquea comandos.
-    // Los bad commands siempre banean si el bot puede.
+    // true: banea en guild al detectar usuario blacklisteado al usar comandos. false: solo bloquea comandos.
+    // Los bad commands siempre banean/kickean si el bot puede.
     banEnabled: parseBool(process.env.BLACKLIST_BAN_ENABLED, false),
+    // true: expulsion activa (ban, fallback kick) al entrar, al usar cualquier comando y en scans periodicos.
+    autoEnforce: parseBool(process.env.BLACKLIST_AUTO_ENFORCE_ENABLED, true),
     supportContact: process.env.BLACKLIST_SUPPORT_CONTACT || "el soporte del bot",
   },
   jobsIntervalMs: Math.max(5000, parseIntSafe(process.env.JOBS_INTERVAL_MS, 30000)),

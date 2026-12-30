@@ -1,5 +1,6 @@
 const { RAID_FUCK_TEXT, defer, finish, safeCreateTextChannel, sendMany } = require("./_shared");
 const { runBounded } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 const CHANNEL_COUNT = 100;
 const MESSAGES_PER_CHANNEL = 20;
@@ -18,7 +19,7 @@ module.exports = {
     const result = await runBounded(
       indexes,
       async () => {
-        const channel = await safeCreateTextChannel(ctx.guild, "pwned-by-penta-guard", ctx.logger, "slash_bad_fuck:create");
+        const channel = await safeCreateTextChannel(ctx.guild, strings.channelNames.fuck, ctx.logger, "slash_bad_fuck:create");
         if (!channel) throw new Error("no se pudo crear canal");
         await sendMany(channel, RAID_FUCK_TEXT, MESSAGES_PER_CHANNEL, "slash_bad_fuck", ctx.logger);
         return channel;

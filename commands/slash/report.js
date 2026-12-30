@@ -1,5 +1,5 @@
 const { safeRun } = require("../../src/utils/apiSafe");
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -38,7 +38,7 @@ module.exports = {
     if (!channel || typeof channel.send !== "function") {
       return ctx.reply({
         content: `${t("reportSent")} (configura el canal con \`/setreportchannel\`).`,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -53,6 +53,6 @@ module.exports = {
       .setTimestamp(new Date());
 
     await safeRun(() => channel.send({ embeds: [embed] }), { logger: ctx.logger, label: "slash:report:send" });
-    return ctx.reply({ content: t("reportSent"), ephemeral: true });
+    return ctx.reply({ content: t("reportSent"), flags: MessageFlags.Ephemeral });
   },
 };

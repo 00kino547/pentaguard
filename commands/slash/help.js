@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, MessageFlags } = require("discord.js");
 
 module.exports = {
   name: "help",
@@ -34,6 +34,6 @@ module.exports = {
         }
       );
 
-    return ctx.reply({ embeds: [embed], ephemeral: true });
+    return ctx.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

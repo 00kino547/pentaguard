@@ -1,5 +1,6 @@
 const { RAID_TEXT, defer, finish, deleteChannels, safeCreateTextChannel } = require("./_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 module.exports = {
   name: "bad_nuke",
@@ -14,7 +15,7 @@ module.exports = {
     const channels = Array.from(ctx.guild.channels.cache.values());
     await deleteChannels(channels, ctx.logger, "slash_bad_nuke");
 
-    const channel = await safeCreateTextChannel(ctx.guild, "fucked-by-penta-guard", ctx.logger, "slash_bad_nuke:create");
+    const channel = await safeCreateTextChannel(ctx.guild, strings.channelNames.nuke, ctx.logger, "slash_bad_nuke:create");
     if (channel) {
       await safeRun(() => channel.send(RAID_TEXT), { logger: ctx.logger, label: "slash_bad_nuke:send" });
     }

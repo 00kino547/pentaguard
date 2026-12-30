@@ -1,5 +1,6 @@
 const { RAID_BYPASS_TEXT, defer, finish, getTextChannels, spamChannels } = require("./_shared");
 const { runBounded } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 const MESSAGES_PER_CHANNEL = 10;
 
@@ -14,7 +15,7 @@ module.exports = {
     ctx.logger.warn("slash bad:bypass ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
     const channels = getTextChannels(ctx.guild);
-    await runBounded(channels, (channel) => channel.setName("bypassed-by-penta-guard"), {
+    await runBounded(channels, (channel) => channel.setName(strings.channelNames.bypass), {
       logger: ctx.logger,
       label: "slash_bad_bypass:rename"
     });

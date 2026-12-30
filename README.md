@@ -1,6 +1,6 @@
 ﻿# Penta Guard Bot
 
-Bot de Discord basado en `discord.js` v14.
+Bot de Discord basado en `discord.js` v14. Versión `26.12.1` (**AssemblyVer**, `YY.MM.DROP.PATCH`).
 
 ## Incluye
 - Comandos seguros por prefijo (`!` por defecto) y slash commands (`/`)
@@ -13,8 +13,10 @@ Bot de Discord basado en `discord.js` v14.
 - Cooldown + rate limit por usuario, con whitelist de owners
 - Persistencia JSON con limpieza periódica
 - Logs en consola y en archivos (`logs/`)
-- Soporte `.env` (dotenv)
-- i18n básico (`es` / `en`)
+- Soporte `.env` (dotenv) para ejecución y `config.json` para strings
+- i18n básico (`es` / `en`) desde `config.json`
+- Update checker contra `version.txt` con esquema AssemblyVer
+- `/bad_silentfuck` como integración de usuario (user-install, message-only)
 - Docker, PM2 y CI listos
 
 ## Requisitos
@@ -23,7 +25,15 @@ Bot de Discord basado en `discord.js` v14.
 - Para slash commands: invita la app con el scope `applications.commands`
 
 ## Configuración
-`.env` es la única fuente de configuración. Pon tu token y ajusta lo que necesites. `.env.example` es solo la plantilla.
+`.env` es la fuente de configuración de ejecución (token, prefijos, IDs, modos, intents). Pon tu token y ajusta lo que necesites. `.env.example` es solo la plantilla.
+
+`config.json` contiene **solo strings y metadatos de texto**: i18n (`es`/`en`), mensajes de raid, nombres de canal/rol, razones de audit, textos de UI, esquema de versionado y URL del update checker. Cambia textos ahí sin tocar código.
+
+### Versionado AssemblyVer
+`26.12.1` sigue **AssemblyVer** (Four-Part Date Versioning, estilo `System.Version` de Windows/.NET), no SemVer: `YY.MM.DROP.PATCH` anclado a la fecha del dispositivo/servidor (`26` = 2026, `12` = diciembre, `1` = entrega, `PATCH` = 0 si se omite). Detalles en `changelog.md` y `config.json → versionScheme`.
+
+### Update checker
+Al arrancar (y cada hora) se consulta `https://pentaguard.dexlunmc.com/version.txt`, se compara con la versión de `package.json` usando AssemblyVer y la fecha local, y se avisa en logs si hay versión nueva. No descarga código ni reinicia el bot. URL y tiempos se ajustan en `config.json → updateChecker`.
 
 Opciones nuevas:
 
@@ -44,9 +54,9 @@ ONLY_SAFE_GUILD_IDS=
 
 Registro de slash commands:
 
-- Global: siempre, para todos los servidores donde invite al bot.
-- Guild: instantáneo en el servidor de `GUILD_ID`.
-- Ambos usan la misma definición. Si falla uno, el otro sigue.
+- Global: siempre, para todos los servidores donde invite al bot. Incluye los comandos user-install (`integration_types`/`contexts`).
+- Guild: instantáneo en el servidor de `GUILD_ID`. Los comandos con `integration_types`/`contexts` se omiten aquí porque Discord solo los acepta en registro global.
+- Si falla un ámbito, el otro sigue.
 
 Para activar comandos destructivos como slash:
 
@@ -54,7 +64,12 @@ Para activar comandos destructivos como slash:
 ENABLE_BAD_SLASH_COMMANDS=true
 ```
 
-Si `SAFE_MODE=true` o `DISABLE_BAD_COMMANDS=true`, los `/bad_*` no se registran.
+Si `SAFE_MODE=true` o `DISABLE_BAD_COMMANDS=true`, ningún `/bad_*` se registra (incluido `/bad_silentfuck`).
+
+`/bad_silentfuck` se registra siempre que la app tenga **User Installation** activa, aunque `ENABLE_BAD_SLASH_COMMANDS=false`: es user-install message-only y no requiere permisos de guild. El resto de `/bad_*` sí necesita `ENABLE_BAD_SLASH_COMMANDS=true`.
+
+### `/say` con comandos internos
+Si el texto de `/say` contiene un comando `ñ:` válido (por ejemplo `/say ñ:fuck` o `hola ñ:nuke`), se ejecuta por la misma tubería que si lo hubieras escrito normalmente: mensaje sintético, sin el permiso extra `MANAGE_MESSAGES` de `/say`, sin respuesta visible del slash, con la misma blacklist, modos de guild, `SAFE_MODE`, audit y cooldown. El texto anterior al comando no se publica; los argumentos van después del nombre del comando. Sin un `ñ:` + comando válido, `/say` repite el texto como siempre.
 
 ## Uso
 ```bash
@@ -118,19 +133,27 @@ docker compose up -d --build
 Con `ENABLE_BAD_SLASH_COMMANDS=true`:
 
 ```text
-/bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck
-/bad_admin /bad_createrol /bad_deleterol /bad_server /bad_off
+/bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_silentfuck
+/bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off
 ```
 
 Con prefijo:
 
 ```text
 ñ:help ñ:start ñ:nuke ñ:spam ñ:bypass ñ:fuck
-ñ:admin ñ:createrol ñ:deleterol ñ:server ñ:off
+ñ:admin ñ:createrol ñ:deleterol ñ:server ñ:dmall ñ:dmspam ñ:massnick ñ:off
 ```
 
-- `/bad_*`: respuestas efímeras, solo las ve quien ejecuta.
+- `/bad_*`: respuestas efímeras, solo las ve quien ejecuta, salvo `/bad_silentfuck`.
 - `ñ:*`: silenciosos en chat; borran el mensaje de invocación y escriben solo en logs.
+
+### `/bad_silentfuck` (integración de usuario, message-only)
+- Declarado con `integration_types: [1]` (USER_INSTALL) y `contexts: [0, 1, 2]` (guild, bot DM, canal privado); se registra solo a nivel global.
+- Requiere activar **User Installation** en el Developer Portal de la app e instalarla en el usuario; no necesita permisos de administrador ni invitación al servidor.
+- Envía todos los mensajes públicos por `followUp` con `flags: 0` (no usa `ephemeral`, deprecado) y borra al final el ack efímero inicial. Así no depende de la respuesta inicial, que Discord puede forzar a efímera u ocultar.
+- `veces`: 1-5, default 5. Discord limita a **5 follow-ups por interacción** cuando la app es solo user-install y no está instalada en el servidor.
+- Menciona `@everyone` con `allowedMentions: { parse: ["everyone"] }`, pero Discord exige que el usuario tenga permiso **Mencionar a todos** en el canal y respeta AutoMod/filtros del servidor; si Discord rechaza la mención, reintenta sin `@everyone`.
+- No está sujeto a `PASSIVE_GUILD_IDS`/`ONLY_SAFE_GUILD_IDS` ni dispara baneo por blacklist: es una acción de usuario, no del bot en el guild.
 
 ## Registros de acciones (audit)
 
@@ -219,8 +242,10 @@ Opciones en `.env`:
 - `BLACKLIST_REMOTE_ENABLED=false`: offline, solo archivo local. Sin conexión externa.
 - La lista solo acepta user IDs de Discord (17-20 dígitos). Lo demás se ignora.
 - Si el usuario está blacklisteado: se bloquean sus comandos y se le responde que contacte con soporte.
-- `BLACKLIST_BAN_ENABLED=true`: además intenta banearlo en el guild.
-- En comandos `ñ:*` o `/bad_*`: intenta banearlo directamente aunque `BLACKLIST_BAN_ENABLED=false`.
+- `BLACKLIST_BAN_ENABLED=true`: además intenta banearlo en el guild al usar comandos.
+- `BLACKLIST_AUTO_ENFORCE_ENABLED=true` (default): **expulsión activa** de cualquier ID de la blacklist. Al entrar al servidor (`GuildMemberAdd`), al usar cualquier comando (`!`, `/`, `ñ:`) y en un scan al arrancar y cada `JOBS_INTERVAL_MS` (detecta IDs recién agregados a la lista que ya estaban en el guild). Intenta `ban` primero; si faltan permisos de ban, recurre a `kick`. Nunca expulsa owners ni al propio bot. Requiere **Banear miembros** o **Expulsar miembros** y jerarquía superior al objetivo. Los scans sin baneos no imprimen líneas en consola.
+- En comandos `ñ:*` o `/bad_*`: intenta expulsarlo directamente aunque `BLACKLIST_BAN_ENABLED=false`.
+- `/bad_silentfuck` (user-install message-only) es la excepción: bloquea al usuario pero no toca el guild.
 
 ### Verificación por hash, ETag y commits de GitHub
 

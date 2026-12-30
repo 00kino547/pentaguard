@@ -1,56 +1,34 @@
 const config = require("./config");
+const strings = require("./strings");
+
+function compile(value) {
+  if (typeof value !== "string") return value;
+  const names = [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
+  if (names.length === 0) return value;
+  return (...args) => {
+    const vars = {};
+    if (args.length === 1 && args[0] && typeof args[0] === "object" && !Array.isArray(args[0])) {
+      Object.assign(vars, args[0]);
+    } else {
+      names.forEach((name, index) => {
+        vars[name] = args[index];
+      });
+    }
+    return strings.interpolate(value, vars);
+  };
+}
+
+function buildTable(table) {
+  const out = {};
+  for (const [key, value] of Object.entries(table || {})) {
+    out[key] = compile(value);
+  }
+  return out;
+}
 
 const STRINGS = {
-  es: {
-    ownerOnly: "Solo owners.",
-    guildOnly: "Solo en servidores.",
-    needPerms: (perms) => `Te faltan permisos: ${perms.join(", ")}`,
-    invalidAmount: "Cantidad invalida.",
-    notFound: "No encontre eso.",
-    done: "Hecho.",
-    error: "Ocurrio un error.",
-    backupDone: (id) => `Backup creado: \`${id}\`.`,
-    restoreDone: (id) => `Restore completado desde \`${id}\`.`,
-    noBackup: "No hay backups guardados.",
-    ticketCreated: (id) => `Ticket creado: <#${id}>.`,
-    ticketClosed: "Ticket cerrado.",
-    reportSent: "Reporte enviado.",
-    pollCreated: (id) => `Encuesta creada: ${id}.`,
-    reminderSet: (when) => `Recordatorio programado: ${when}.`,
-    tempRoleSet: (when) => `Rol temporal programado hasta ${when}.`,
-    auditTitle: "Auditoria reciente",
-    queueTitle: "Cola de tareas",
-    dryRunTitle: "Simulacion (dry-run)",
-    autoModEnabled: "Auto-mod activado.",
-    autoModDisabled: "Auto-mod desactivado.",
-    keywordAdded: (word) => `Palabra bloqueada agregada: \`${word}\`.`,
-    keywordRemoved: (word) => `Palabra bloqueada eliminada: \`${word}\`.`,
-  },
-  en: {
-    ownerOnly: "Owners only.",
-    guildOnly: "Guild only.",
-    needPerms: (perms) => `Missing permissions: ${perms.join(", ")}`,
-    invalidAmount: "Invalid amount.",
-    notFound: "Not found.",
-    done: "Done.",
-    error: "An error occurred.",
-    backupDone: (id) => `Backup created: \`${id}\`.`,
-    restoreDone: (id) => `Restore completed from \`${id}\`.`,
-    noBackup: "No backups saved.",
-    ticketCreated: (id) => `Ticket created: <#${id}>.`,
-    ticketClosed: "Ticket closed.",
-    reportSent: "Report sent.",
-    pollCreated: (id) => `Poll created: ${id}.`,
-    reminderSet: (when) => `Reminder set: ${when}.`,
-    tempRoleSet: (when) => `Temporary role set until ${when}.`,
-    auditTitle: "Recent audit",
-    queueTitle: "Task queue",
-    dryRunTitle: "Dry-run",
-    autoModEnabled: "Auto-mod enabled.",
-    autoModDisabled: "Auto-mod disabled.",
-    keywordAdded: (word) => `Blocked keyword added: \`${word}\`.`,
-    keywordRemoved: (word) => `Blocked keyword removed: \`${word}\`.`,
-  },
+  es: buildTable(strings.i18n.es),
+  en: buildTable(strings.i18n.en),
 };
 
 function t(key, ...args) {
@@ -60,4 +38,4 @@ function t(key, ...args) {
   return typeof value === "function" ? value(...args) : value;
 }
 
-module.exports = { t, STRINGS };
+module.exports = { t, STRINGS, compile };

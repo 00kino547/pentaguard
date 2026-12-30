@@ -1,3 +1,15 @@
+function isUserInstallDefinition(definition) {
+  return Boolean(
+    definition &&
+    (Array.isArray(definition.integration_types) || Array.isArray(definition.contexts))
+  );
+}
+
+function stripGlobalOnlyFields(definition) {
+  const { integration_types, contexts, ...guildDefinition } = definition;
+  return guildDefinition;
+}
+
 async function registerGlobal({ client, definitions, logger }) {
   const result = await client.application.commands.set(definitions);
   logger.info(`Slash commands registrados (${result.size})`, {
@@ -20,14 +32,21 @@ async function registerGuild({ client, config, definitions, logger }) {
     return null;
   }
 
-  const result = await guild.commands.set(definitions);
+  const guildDefinitions = definitions.filter((def) => !isUserInstallDefinition(def));
+  if (guildDefinitions.length === 0) {
+    logger.info("Registro slash por guild omitido", { reason: "solo comandos globales/user-install" });
+    return null;
+  }
+
+  const result = await guild.commands.set(guildDefinitions.map(stripGlobalOnlyFields));
   logger.info(`Slash commands registrados (${result.size})`, { scope: `guild:${guildId}` });
   return result;
 }
 
 async function registerSlash({ client, config, definitions, logger }) {
+  const globalDefinitions = definitions;
   const tasks = [
-    { scope: "global", run: () => registerGlobal({ client, definitions, logger }) },
+    { scope: "global", run: () => registerGlobal({ client, definitions: globalDefinitions, logger }) },
     { scope: "guild", run: () => registerGuild({ client, config, definitions, logger }) },
   ];
 
@@ -57,4 +76,4 @@ async function registerSlash({ client, config, definitions, logger }) {
   };
 }
 
-module.exports = { registerSlash };
+module.exports = { registerSlash, isUserInstallDefinition, stripGlobalOnlyFields };

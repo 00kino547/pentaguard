@@ -1,4 +1,4 @@
-const { PermissionFlagsBits } = require("discord.js");
+const { PermissionFlagsBits, MessageFlags } = require("discord.js");
 
 function configStatusText(cfg) {
   return [
@@ -39,7 +39,7 @@ module.exports = {
 
     if (sub === "status") {
       const cfg = ctx.store.getInviteTracker(guild.id);
-      return ctx.reply({ content: configStatusText(cfg), ephemeral: true });
+      return ctx.reply({ content: configStatusText(cfg), flags: MessageFlags.Ephemeral });
     }
 
     if (sub === "reset") {
@@ -49,7 +49,7 @@ module.exports = {
         by: ctx.user.id,
         byTag: ctx.user.tag,
       });
-      return ctx.reply({ content: "Estadísticas de invite tracker borradas. Configuración intacta.", ephemeral: true });
+      return ctx.reply({ content: "Estadísticas de invite tracker borradas. Configuración intacta.", flags: MessageFlags.Ephemeral });
     }
 
     if (sub === "config") {
@@ -58,7 +58,7 @@ module.exports = {
       if (enabled && channel) {
         const me = guild.members && guild.members.me;
         if (me && me.permissions && !me.permissions.has(PermissionFlagsBits.ViewChannel)) {
-          return ctx.reply({ content: "No puedo ver ese canal.", ephemeral: true });
+          return ctx.reply({ content: "No puedo ver ese canal.", flags: MessageFlags.Ephemeral });
         }
       }
       ctx.store.setInviteTracker(guild.id, {
@@ -80,7 +80,7 @@ module.exports = {
         && !guild.members.me.permissions.has(PermissionFlagsBits.ManageGuild)
         ? "\nAviso: al bot le falta **Gestionar servidor** (`ManageGuild`) para leer los invites y detectar códigos."
         : "";
-      return ctx.reply({ content: configStatusText(cfg) + warnPerm, ephemeral: true });
+      return ctx.reply({ content: configStatusText(cfg) + warnPerm, flags: MessageFlags.Ephemeral });
     }
 
     if (sub === "channel") {
@@ -97,13 +97,13 @@ module.exports = {
         content: cfg.channelId
           ? `Canal de logs configurado en <#${cfg.channelId}>.`
           : "Canal de logs eliminado (seguirá contando sin publicar logs).",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
     return ctx.reply({
       content: "Usa `/invitetracker config enabled:true`, `/invitetracker channel` o `/invitetracker status`.",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

@@ -1,4 +1,5 @@
 const { runBounded } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 const ROLE_COUNT = 150;
 
@@ -15,9 +16,9 @@ module.exports = {
       indexes,
       () =>
         ctx.guild.roles.create({
-          name: "raided-by-pentaguard",
+          name: strings.channelNames.adminRole,
           color: 0x000001,
-          reason: "raided by penta guard",
+          reason: strings.reasons.createRole,
         }),
       { logger: ctx.logger, label: "createrol" }
     );

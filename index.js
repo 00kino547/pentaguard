@@ -8,6 +8,7 @@ const {
   Events,
   EmbedBuilder,
   PermissionFlagsBits,
+  MessageFlags,
   Options,
 } = require("discord.js");
 const path = require("path");
@@ -15,6 +16,8 @@ const config = require("./src/utils/config");
 const { createLogger } = require("./src/utils/logger");
 const { TaskQueue } = require("./src/utils/queue");
 const { loadPrefixedCommands, loadSlashCommands } = require("./src/utils/commandLoader");
+const { loadBadSlash } = require("./src/utils/badSlashSelection");
+const { createBadPrefixDispatcher } = require("./src/utils/badPrefixDispatch");
 const { registerSlash } = require("./src/utils/registerSlash");
 const { canUseCommand, isOwner } = require("./src/utils/guards");
 const { getGuildMode, badCommandAllowed } = require("./src/utils/guildModes");
@@ -29,9 +32,13 @@ const {
 } = require("./src/utils/intents");
 const { ask, wantsContinue } = require("./src/utils/prompt");
 const { t } = require("./src/utils/i18n");
+const strings = require("./src/utils/strings");
+const { startUpdateChecker } = require("./src/utils/updateChecker");
+const { readPackageVersion, deviceDateComponents } = require("./src/utils/version");
 const { getUser, getMember, safeRun, runBounded } = require("./src/utils/apiSafe");
 const { handleRb3Guard } = require("./src/utils/rb3Guard");
 const { createBlacklistManager } = require("./src/utils/blacklist");
+const { startBlacklistEnforcer } = require("./src/utils/blacklistEnforcer");
 const { createInviteTracker } = require("./src/utils/inviteTracker");
 const { startPanel } = require("./web/panel");
 
@@ -81,13 +88,14 @@ const safeCommands = loadPrefixedCommands(path.join(__dirname, "commands/prefix"
 const badCommands = loadPrefixedCommands(path.join(__dirname, "commands/prefix_bad"), { category: "bad", prefixType: "bad" });
 const safeSlash = loadSlashCommands(path.join(__dirname, "commands/slash"));
 
-const badSlashEnabled =
-  config.enableBadSlashCommands &&
-  !config.safeMode &&
-  !config.disableBadCommands;
+const badSlashAllowed = !config.safeMode && !config.disableBadCommands;
+const badSlashEnabled = badSlashAllowed && config.enableBadSlashCommands;
 
-const badSlash = badSlashEnabled
-  ? loadSlashCommands(path.join(__dirname, "commands/slash_bad"))
+const badSlash = badSlashAllowed
+  ? loadBadSlash({
+    dir: path.join(__dirname, "commands/slash_bad"),
+    badSlashEnabled,
+  })
   : { commands: new Collection(), definitions: [] };
 
 const slashCommands = new Collection([...safeSlash.commands, ...badSlash.commands]);
@@ -96,11 +104,13 @@ const slashDefinitions = [...safeSlash.definitions, ...badSlash.definitions];
 logger.info("Slash bad commands", {
   enabled: badSlashEnabled,
   registered: badSlash.definitions.length,
-  reason: badSlashEnabled ? null : "ENABLE_BAD_SLASH_COMMANDS=false o SAFE_MODE/DISABLE_BAD_COMMANDS=true",
+  userInstall: badSlash.definitions.filter((d) => Array.isArray(d.integration_types) && d.integration_types.includes(1)).length,
+  reason: badSlashEnabled ? null : "solo user-install message-only; resto requiere ENABLE_BAD_SLASH_COMMANDS=true",
 });
 
 let activeIntentNames = [...REQUESTED_INTENTS];
 let client;
+let badPrefixDispatch = null;
 
 function buildClient(intentNames) {
   const bits = intentNames.map((name) => GATEWAY_INTENT_BITS[name]).filter((v) => typeof v === "number");
@@ -142,7 +152,7 @@ function isDm(message) {
 async function acknowledgeSilently(interaction) {
   try {
     if (!interaction.deferred && !interaction.replied) {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     }
     await interaction.deleteReply().catch(() => null);
   } catch (_) {}
@@ -199,8 +209,11 @@ function buildMessageContext(message, command, args) {
 
 function cleanInteractionPayload(payload, allowEphemeral) {
   const data = typeof payload === "string" ? { content: payload } : { ...(payload || {}) };
-  if (!allowEphemeral) delete data.ephemeral;
-  delete data.flags;
+  let flags = Number(data.flags || 0);
+  if (allowEphemeral && data.ephemeral) flags |= MessageFlags.Ephemeral;
+  delete data.ephemeral;
+  if (flags) data.flags = flags;
+  else delete data.flags;
   return data;
 }
 
@@ -217,7 +230,7 @@ async function replyInteraction(interaction, payload) {
 async function silentStart(interaction) {
   try {
     if (interaction.deferred || interaction.replied) return true;
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     return true;
   } catch (_) {
     return false;
@@ -275,10 +288,11 @@ function buildSlashContext(interaction, command) {
     },
     reply: (payload) => replyInteraction(interaction, payload),
     replySafe: (payload) => replyInteraction(interaction, payload),
-    defer: (opts = {}) => interaction.deferReply(opts),
+    defer: (opts = {}) => interaction.deferReply(cleanInteractionPayload(opts, true)),
     silentStart: () => silentStart(interaction),
     silentFinish: () => silentFinish(interaction),
     deleteReply: () => interaction.deleteReply().catch(() => null),
+    runBadPrefix: (text) => badPrefixDispatch.runBadPrefixFromInteraction(interaction, text),
   };
 }
 
@@ -363,18 +377,18 @@ async function handleButton(interaction) {
 
     if (kind === "ticket_close") {
       const guild = interaction.guild;
-      if (!guild) return interaction.reply({ content: t("guildOnly"), ephemeral: true });
+      if (!guild) return interaction.reply({ content: t("guildOnly"), flags: MessageFlags.Ephemeral });
 
       const ticket = store.getTicket(guild.id, id);
       if (!ticket || ticket.closed) {
-        return interaction.reply({ content: t("notFound"), ephemeral: true });
+        return interaction.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
       }
 
       const canClose =
         ticket.userId === interaction.user.id ||
         Boolean(interaction.member && interaction.member.permissions.has(PermissionFlagsBits.ManageChannels));
       if (!canClose) {
-        return interaction.reply({ content: t("ownerOnly"), ephemeral: true });
+        return interaction.reply({ content: t("ownerOnly"), flags: MessageFlags.Ephemeral });
       }
 
       store.closeTicket(guild.id, id, interaction.user.id);
@@ -391,16 +405,16 @@ async function handleButton(interaction) {
         byTag: interaction.user.tag,
         channelId: id,
       });
-      return interaction.reply({ content: t("ticketClosed"), ephemeral: true });
+      return interaction.reply({ content: t("ticketClosed"), flags: MessageFlags.Ephemeral });
     }
 
     if (kind === "poll_vote") {
       const option = Number(parts[2]);
       if (!Number.isInteger(option) || option < 0 || option > 1) {
-        return interaction.reply({ content: t("invalidAmount"), ephemeral: true });
+        return interaction.reply({ content: t("invalidAmount"), flags: MessageFlags.Ephemeral });
       }
       const poll = store.votePoll(interaction.guild.id, id, interaction.user.id, option);
-      if (!poll) return interaction.reply({ content: t("notFound"), ephemeral: true });
+      if (!poll) return interaction.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
       store.addAudit(interaction.guild.id, {
         type: "poll_vote",
         by: interaction.user.id,
@@ -408,13 +422,13 @@ async function handleButton(interaction) {
         pollId: id,
         option,
       });
-      return interaction.reply({ content: t("done"), ephemeral: true });
+      return interaction.reply({ content: t("done"), flags: MessageFlags.Ephemeral });
     }
   } catch (error) {
     logger.error("handleButton fallo", { error: error.message });
     try {
       if (interaction.isRepliable()) {
-        await interaction.reply({ content: t("error"), ephemeral: true });
+        await interaction.reply({ content: t("error"), flags: MessageFlags.Ephemeral });
       }
     } catch (_) {}
   }
@@ -433,7 +447,7 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
   const ctx = buildMessageContext(message, command, args);
   const isBad = command.prefixType === "bad" || collection === badCommands;
 
-  const bl = await blacklist.enforce({ ctx, isBad });
+  const bl = await blacklist.enforce({ ctx, isBad, store });
   if (bl.blocked) {
     if (isBad) await ctx.safeDelete();
     if (isBad) {
@@ -508,6 +522,19 @@ async function handlePrefixCommand(message, raw, prefix, collection) {
 }
 
 function registerHandlers() {
+  badPrefixDispatch = createBadPrefixDispatcher({
+    client,
+    config,
+    badCommands,
+    blacklist,
+    store,
+    logger,
+    buildMessageContext,
+    handlePrefixCommand,
+    safeDeleteMessage,
+    safeRun,
+  });
+
   logger.setGuildNameResolver((guildId) => {
     const guild = client && client.guilds ? client.guilds.cache.get(String(guildId)) : null;
     return guild ? guild.name : null;
@@ -523,15 +550,16 @@ function registerHandlers() {
     const guild = client.guilds ? client.guilds.cache.get(String(guildId)) : null;
     const guildLabel = guild ? `${guild.name} (${guildId})` : String(guildId || "?");
 
+    const fields = strings.ui.auditFields;
     const embed = new EmbedBuilder()
-      .setTitle("Audit")
+      .setTitle(strings.ui.auditTitle)
       .setColor(0x95a5a6)
       .addFields(
-        { name: "Tipo", value: String(entry.type || "unknown"), inline: true },
-        { name: "Usuario", value: String(entry.byTag || entry.by || "?"), inline: true },
-        { name: "Fuente", value: String(entry.source || "system"), inline: true },
-        { name: "Servidor", value: guildLabel.slice(0, 256), inline: false },
-        { name: "Detalle", value: JSON.stringify(entry).slice(0, 900), inline: false }
+        { name: fields.type, value: String(entry.type || "unknown"), inline: true },
+        { name: fields.user, value: String(entry.byTag || entry.by || "?"), inline: true },
+        { name: fields.source, value: String(entry.source || "system"), inline: true },
+        { name: fields.server, value: guildLabel.slice(0, 256), inline: false },
+        { name: fields.detail, value: JSON.stringify(entry).slice(0, 900), inline: false }
       )
       .setTimestamp(new Date(entry.ts || Date.now()));
 
@@ -547,15 +575,35 @@ function registerHandlers() {
       client.user.setActivity(config.activity, { type: 3 });
     } catch (_) {}
 
+    const device = deviceDateComponents();
+    logger.info(`Penta Guard ${readPackageVersion().text} (${strings.versionScheme.shortName})`, {
+      scheme: strings.versionScheme.format,
+      deviceDate: `${device.yy}.${String(device.mm).padStart(2, "0")}`,
+    });
+    startUpdateChecker({ logger });
+
     logger.info(formatAvailability(activeIntentNames, { badSlashEnabled }));
 
+    const blacklistEnforcer = startBlacklistEnforcer({ client, config, blacklist, logger, store });
     const blInit = blacklist.start();
     logger.info("Blacklist cargada", {
       ids: blacklist.size,
       remote: Boolean(config.blacklist.remoteEnabled),
       banEnabled: Boolean(config.blacklist.banEnabled),
+      autoEnforce: Boolean(config.blacklist.autoEnforce),
     });
     Promise.resolve(blInit).then((result) => {
+      if (config.blacklist.autoEnforce) {
+        blacklistEnforcer.scanAll({ force: true }).then((scan) => {
+          if (scan.failedGuilds > 0) {
+            logger.warn("Blacklist scan inicial incompleto", scan);
+          } else {
+            logger.debug("Blacklist scan inicial ok", scan);
+          }
+        }).catch((error) => {
+          logger.warn("Blacklist scan inicial fallo", { error: error.message });
+        });
+      }
       if (!result) return;
       const level = !result.ok ? "warn" : result.unchanged ? "debug" : "info";
       const log = logger && typeof logger[level] === "function" ? logger[level].bind(logger) : logger.info.bind(logger);
@@ -651,6 +699,10 @@ function registerHandlers() {
             handleRb3Guard({ guild, config, logger, store }).catch(() => null);
           }
         }
+
+        if (config.blacklist.autoEnforce) {
+          blacklistEnforcer.scanAll({ force: false }).catch(() => null);
+        }
       } catch (error) {
         logger.error("Jobs fallo", { error: error.message });
       }
@@ -722,51 +774,7 @@ function registerHandlers() {
       }
 
       if (raw.startsWith(config.prefixBad)) {
-        const withoutPrefix = raw.slice(config.prefixBad.length).trim();
-        const name = (withoutPrefix.split(/\s+/)[0] || "").toLowerCase();
-        const command = badCommands.get(name);
-        const mode = getGuildMode(message.guild, config);
-
-        // Blacklist: bad command => ban directo sin importar nada.
-        const ctxProbe = buildMessageContext(message, command || { name: name || "unknown" }, []);
-        const bl = await blacklist.enforce({ ctx: ctxProbe, isBad: true });
-        if (bl.blocked) {
-          await safeDeleteMessage(message);
-          await safeRun(() => message.author.send(bl.message), { logger, label: "blacklist:dm" });
-          return;
-        }
-
-        if (!command) {
-          await safeDeleteMessage(message);
-          logger.warn("Comando ñ: ignorado", {
-            cmd: name,
-            userId: message.author.id,
-            guild: message.guild ? message.guild.id : null,
-            reason: "comando desconocido",
-          });
-          return;
-        }
-
-        if (
-          config.safeMode ||
-          config.disableBadCommands ||
-          !badCommandAllowed(message.guild, config, command, "prefix")
-        ) {
-          await safeDeleteMessage(message);
-          logger.warn("Comando ñ: ignorado", {
-            cmd: name,
-            userId: message.author.id,
-            guild: message.guild ? message.guild.id : null,
-            reason:
-              mode === "onlySafe"
-                ? "guild only-safe"
-                : mode === "passive"
-                  ? "guild pasivo"
-                  : "modo seguro",
-          });
-          return;
-        }
-        await handlePrefixCommand(message, raw, config.prefixBad, badCommands);
+        await badPrefixDispatch.handleBadPrefixMessage(message, raw);
         return;
       }
 
@@ -795,12 +803,17 @@ function registerHandlers() {
       if (!command) {
         await replyInteraction(interaction, {
           content: "Comando no encontrado.",
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         });
         return;
       }
 
-      if (command.category === "bad" && !badCommandAllowed(interaction.guild, config, command, "slash")) {
+      const userInstallOnly = Boolean(command.userInstallOnly);
+      if (
+        command.category === "bad" &&
+        !userInstallOnly &&
+        !badCommandAllowed(interaction.guild, config, command, "slash")
+      ) {
         logger.warn("Slash bad ignorado", {
           cmd: command.name,
           guild: interaction.guild ? interaction.guild.id : null,
@@ -814,22 +827,27 @@ function registerHandlers() {
       const ctx = buildSlashContext(interaction, command);
 
       const isBad = command.category === "bad";
-      const bl = await blacklist.enforce({ ctx, isBad });
+      // User-install es solo mensaje: bloquea al usuario, nunca toca el guild (ni con BLACKLIST_BAN_ENABLED).
+      const bl = userInstallOnly
+        ? (blacklist.isBlacklisted(ctx.user.id)
+          ? { blocked: true, banned: false, message: blacklist.message() }
+          : { blocked: false })
+        : await blacklist.enforce({ ctx, isBad, store });
       if (bl.blocked) {
-        await ctx.reply({ content: bl.message, ephemeral: true });
+        await ctx.reply({ content: bl.message, flags: MessageFlags.Ephemeral });
         return;
       }
 
       const allowed = canUseCommand(ctx, command);
       if (!allowed.ok) {
-        await ctx.reply({ content: allowed.reason, ephemeral: true });
+        await ctx.reply({ content: allowed.reason, flags: MessageFlags.Ephemeral });
         return;
       }
 
       const limitKey = command.category === "bad" ? `slash-bad:${command.name}` : `slash:${command.name}`;
       const limits = checkLimits(ctx.user.id, limitKey);
       if (!limits.ok) {
-        await ctx.reply({ content: limits.reason, ephemeral: true });
+        await ctx.reply({ content: limits.reason, flags: MessageFlags.Ephemeral });
         return;
       }
 
@@ -838,9 +856,10 @@ function registerHandlers() {
         user: ctx.user ? ctx.user.tag : "unknown",
         userId: ctx.user ? ctx.user.id : null,
         guild: ctx.guild ? ctx.guild.id : null,
+        integration: userInstallOnly ? "user" : "guild",
       });
 
-      if (ctx.guild) {
+      if (ctx.guild && !userInstallOnly) {
         store.addAudit(ctx.guild.id, {
           type: `cmd:${command.category === "bad" ? "bad" : "slash"}:${command.name}`,
           by: ctx.user.id,
@@ -859,7 +878,7 @@ function registerHandlers() {
         if (interaction.isRepliable()) {
           await replyInteraction(interaction, {
             content: "Ocurrio un error ejecutando el comando.",
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
           });
         }
       } catch (_) {}

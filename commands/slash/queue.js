@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -15,6 +15,6 @@ module.exports = {
       )
       .setTimestamp(new Date());
 
-    return ctx.reply({ embeds: [embed], ephemeral: true });
+    return ctx.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
   },
 };

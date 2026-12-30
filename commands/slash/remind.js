@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -11,7 +12,7 @@ module.exports = {
   async execute(ctx) {
     const minutos = Number(ctx.getInteger("minutos", true));
     if (!Number.isFinite(minutos) || minutos < 1 || minutos > 10080) {
-      return ctx.reply({ content: t("invalidAmount"), ephemeral: true });
+      return ctx.reply({ content: t("invalidAmount"), flags: MessageFlags.Ephemeral });
     }
     const mensaje = String(ctx.getString("mensaje", true) || "").slice(0, 1000);
     const dueAt = Date.now() + Math.floor(minutos * 60_000);
@@ -36,7 +37,7 @@ module.exports = {
 
     return ctx.reply({
       content: t("reminderSet", new Date(dueAt).toISOString()),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

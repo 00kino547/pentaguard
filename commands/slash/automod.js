@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -19,7 +20,7 @@ module.exports = {
     });
     return ctx.reply({
       content: enabled ? t("autoModEnabled") : t("autoModDisabled"),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

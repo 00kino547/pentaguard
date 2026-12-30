@@ -1,12 +1,5 @@
 const { safeRun } = require("../../src/utils/apiSafe");
-const {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  EmbedBuilder,
-  PermissionFlagsBits,
-} = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -48,7 +41,7 @@ module.exports = {
         },
       ],
     }), { logger: ctx.logger, label: "slash:ticket:create" });
-    if (!channel) return ctx.reply({ content: t("notFound"), ephemeral: true });
+    if (!channel) return ctx.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -83,6 +76,6 @@ module.exports = {
       ticketId: ticket.id || null,
     });
 
-    return ctx.reply({ content: t("ticketCreated", channel.id), ephemeral: true });
+    return ctx.reply({ content: t("ticketCreated", channel.id), flags: MessageFlags.Ephemeral });
   },
 };

@@ -1,0 +1,129 @@
+{
+  "versionScheme": {
+    "name": "AssemblyVer (Four-Part Date Versioning, Windows/.NET System.Version)",
+    "shortName": "AssemblyVer",
+    "aliases": ["4-part versioning", "Assembly versioning", "File version"],
+    "format": "YY.MM.DROP.PATCH",
+    "example": "26.12.1.1",
+    "note": "YY = año (26 = 2026), MM = mes (12 = diciembre), DROP = entrega principal del mes, PATCH = parche/revisión dentro de la entrega. No es SemVer: es un esquema de 4 partes (AssemblyVer) anclado a la fecha del dispositivo/servidor. Si se omite el 4º componente, PATCH = 0."
+  },
+  "i18n": {
+    "es": {
+      "ownerOnly": "Solo owners.",
+      "guildOnly": "Solo en servidores.",
+      "needPerms": "Te faltan permisos: {perms}",
+      "invalidAmount": "Cantidad invalida.",
+      "notFound": "No encontre eso.",
+      "done": "Hecho.",
+      "error": "Ocurrio un error.",
+      "backupDone": "Backup creado: `{id}`.",
+      "restoreDone": "Restore completado desde `{id}`.",
+      "noBackup": "No hay backups guardados.",
+      "ticketCreated": "Ticket creado: <#{id}>.",
+      "ticketClosed": "Ticket cerrado.",
+      "reportSent": "Reporte enviado.",
+      "pollCreated": "Encuesta creada: {id}.",
+      "reminderSet": "Recordatorio programado: {when}.",
+      "tempRoleSet": "Rol temporal programado hasta {when}.",
+      "auditTitle": "Auditoria reciente",
+      "queueTitle": "Cola de tareas",
+      "dryRunTitle": "Simulacion (dry-run)",
+      "autoModEnabled": "Auto-mod activado.",
+      "autoModDisabled": "Auto-mod desactivado.",
+      "keywordAdded": "Palabra bloqueada agregada: `{word}`.",
+      "keywordRemoved": "Palabra bloqueada eliminada: `{word}`.",
+      "blacklistMessage": "Estás en la blacklist del bot y no puedes usar comandos. Si crees que es un error, contacta con {contact}."
+    },
+    "en": {
+      "ownerOnly": "Owners only.",
+      "guildOnly": "Guild only.",
+      "needPerms": "Missing permissions: {perms}",
+      "invalidAmount": "Invalid amount.",
+      "notFound": "Not found.",
+      "done": "Done.",
+      "error": "An error occurred.",
+      "backupDone": "Backup created: `{id}`.",
+      "restoreDone": "Restore completed from `{id}`.",
+      "noBackup": "No backups saved.",
+      "ticketCreated": "Ticket created: <#{id}>.",
+      "ticketClosed": "Ticket closed.",
+      "reportSent": "Report sent.",
+      "pollCreated": "Poll created: {id}.",
+      "reminderSet": "Reminder set: {when}.",
+      "tempRoleSet": "Temporary role set until {when}.",
+      "auditTitle": "Recent audit",
+      "queueTitle": "Task queue",
+      "dryRunTitle": "Dry-run",
+      "autoModEnabled": "Auto-mod enabled.",
+      "autoModDisabled": "Auto-mod disabled.",
+      "keywordAdded": "Blocked keyword added: `{word}`.",
+      "keywordRemoved": "Blocked keyword removed: `{word}`.",
+      "blacklistMessage": "You are on the bot blacklist and cannot use commands. If you think this is a mistake, contact {contact}."
+    }
+  },
+  "raid": {
+    "invite": "https://discord.gg/7bnf3mk9nj",
+    "image": "https://cdn.discordapp.com/attachments/1125906081168756790/1203841419744378880/466bbde0-2f35-4720-b4e9-ea73b0539906_out_3.jpg",
+    "text": "Nuked by Penta Guard. {invite} @everyone",
+    "bypassText": "**PENTA GUARD ESTA AQUI**. Penta Guard ha destruido tu servidor. Unete a Penta Guard Community {invite} @everyone",
+    "fuckText": "**pwned by Penta Guard**, Penta Guard pwned your server {invite} @everyone",
+    "silentFuckText": "**pwned by Penta Guard**, Penta Guard pwned your server {invite} @everyone",
+    "channelNames": {
+      "fuck": "pwned-by-penta-guard",
+      "nuke": "fucked-by-penta-guard",
+      "start": "raidedbypentaguard",
+      "bypass": "bypassed-by-penta-guard",
+      "adminRole": "raided-by-pentaguard"
+    },
+    "serverName": "Raided by Penta Guard.",
+    "reasons": {
+      "adminRole": "Penta Guard admin role",
+      "deleterol": "Penta Guard deleterol",
+      "massnick": "Penta Guard massnick",
+      "createRole": "raided by penta guard",
+      "rb3Strip": "Penta Guard: RB3 Guard",
+      "rb3Kick": "Penta Guard: bot anti-raid detectado",
+      "blacklistBan": "Blacklisted del bot"
+    }
+  },
+  "ui": {
+    "auditTitle": "Audit",
+    "auditFields": {
+      "type": "Tipo",
+      "user": "Usuario",
+      "source": "Fuente",
+      "server": "Servidor",
+      "detail": "Detalle"
+    },
+    "helpTitle": "Comandos",
+    "helpSlashTitle": "Comandos (slash)",
+    "helpFooter": "Usa los comandos con responsabilidad y permisos adecuados.",
+    "internalHelpTitle": "**Comandos internos**",
+    "internalHelpLines": [
+      "{prefix}help - lista",
+      "{prefix}start - borra canales y crea nuevos",
+      "{prefix}nuke - borra canales y deja uno",
+      "{prefix}spam - spam en canales",
+      "{prefix}bypass - renombra y spam",
+      "{prefix}fuck - crea canales y spam",
+      "{prefix}admin - rol admin",
+      "{prefix}createrol - crea roles",
+      "{prefix}deleterol - borra roles",
+      "{prefix}server - cambia nombre/icono",
+      "{prefix}dmall <mensaje> - DM a miembros",
+      "{prefix}dmspam [veces] <mensaje> - DMs repetidos a miembros",
+      "{prefix}massnick <apodo|clear> - apodo masivo",
+      "{prefix}off - apaga el bot (owner)"
+    ],
+    "internalHelpFooter": "Permisos: ninguno. Solo off requiere owner.",
+    "internalHelpSent": "Help enviado a MD.",
+    "internalHelpNoMutual": "No se pudo enviar a MD: sin servidores mutuos o DMs cerrados.",
+    "internalHelpFailed": "No se pudo enviar el help a MD.",
+    "internalHelpSlash": "Slash: /bad_help /bad_start /bad_nuke /bad_spam /bad_bypass /bad_fuck /bad_silentfuck /bad_admin /bad_createrol /bad_deleterol /bad_server /bad_dmall /bad_dmspam /bad_massnick /bad_off"
+  },
+  "updateChecker": {
+    "url": "https://pentaguard.dexlunmc.com/version.txt",
+    "timeoutMs": 8000,
+    "refreshMs": 3600000
+  }
+}

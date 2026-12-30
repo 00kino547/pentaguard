@@ -1,6 +1,7 @@
 const { PermissionFlagsBits } = require("discord.js");
 const { defer, finish } = require("./_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 module.exports = {
   name: "bad_admin",
@@ -19,7 +20,7 @@ module.exports = {
           color: 0xb9bbbe,
           permissions: [PermissionFlagsBits.Administrator],
           hoisted: false,
-          reason: "Penta Guard admin role",
+          reason: strings.reasons.adminRole,
         }),
       { logger: ctx.logger, label: "slash_bad_admin:create_role" }
     );

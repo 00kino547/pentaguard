@@ -1,6 +1,7 @@
 ﻿const { ChannelType } = require("discord.js");
 const { deleteChannels } = require("./_shared");
 const { runBounded } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 const CHANNEL_COUNT = 50;
 
@@ -18,7 +19,7 @@ module.exports = {
     const indexes = Array.from({ length: CHANNEL_COUNT }, (_, index) => index);
     const result = await runBounded(
       indexes,
-      () => ctx.guild.channels.create({ name: "raidedbypentaguard", type: ChannelType.GuildText }),
+      () => ctx.guild.channels.create({ name: strings.channelNames.start, type: ChannelType.GuildText }),
       { logger: ctx.logger, label: "start:create" }
     );
     ctx.logger.info("start completado", { created: result.ok, failed: result.failed });

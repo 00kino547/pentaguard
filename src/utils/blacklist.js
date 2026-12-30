@@ -2,6 +2,9 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { safeRun } = require("./apiSafe");
+const { t } = require("./i18n");
+const { raid: raidStrings } = require("./strings");
+const { attemptRemoval } = require("./blacklistEnforcer");
 
 const USER_ID_RE = /\b\d{17,20}\b/g;
 const SHA40_RE = /^[0-9a-f]{40}$/i;
@@ -220,7 +223,7 @@ function createBlacklistManager(options = {}) {
   }
 
   function message() {
-    return `Estás en la blacklist del bot y no puedes usar comandos. Si crees que es un error, contacta con ${supportContact}.`;
+    return t("blacklistMessage", supportContact);
   }
 
   function localMatchesMeta(localInfo, srcMeta) {
@@ -418,8 +421,8 @@ function createBlacklistManager(options = {}) {
         let persisted = true;
         if (!idsMatchLocal || !localNow) {
           persisted = writeLocal(filePath, body, logger);
-        } else if (logger && typeof logger.info === "function") {
-          logger.info("[blacklist] contenido efectivo idéntico (hash de IDs coincide), no reescribo archivo", {
+        } else if (logger && typeof logger.debug === "function") {
+          logger.debug("[blacklist] contenido efectivo idéntico (hash de IDs coincide), no reescribo archivo", {
             source: fetchUrl,
             contentHashMatch: hashMatchLocal,
           });
@@ -554,32 +557,26 @@ function createBlacklistManager(options = {}) {
     return refreshing;
   }
 
-  async function enforce({ ctx, isBad = false }) {
+  async function enforce({ ctx, isBad = false, store = null } = {}) {
     const user = ctx && ctx.user;
     const guild = ctx && ctx.guild;
     const userId = user && user.id ? String(user.id) : "";
     if (!isBlacklisted(userId)) return { blocked: false };
 
-    const shouldBan = Boolean(guild) && (isBad || Boolean(settings.banEnabled));
+    const shouldRemove = Boolean(guild) &&
+      (isBad || Boolean(settings.banEnabled) || Boolean(settings.autoEnforce));
     let banned = false;
 
-    if (shouldBan && userId) {
-      const reason = "Blacklisted del bot";
-      const directBan = guild.members && typeof guild.members.ban === "function"
-        ? () => guild.members.ban(userId, { reason })
-        : null;
-      const member = ctx.member && typeof ctx.member.ban === "function" ? ctx.member : null;
-      const action = member
-        ? () => member.ban({ reason })
-        : directBan;
-      if (action) {
-        const result = await safeRun(action, {
-          logger,
-          label: "blacklist:ban",
-          timeoutMs: 8000,
-        });
-        banned = result !== null;
-      }
+    if (shouldRemove && userId) {
+      const outcome = await attemptRemoval({
+        member: ctx.member || null,
+        guild,
+        userId,
+        logger,
+        reason: raidStrings.reasons.blacklistBan,
+        store,
+      });
+      banned = outcome.removed;
     }
 
     if (logger && typeof logger.warn === "function") {

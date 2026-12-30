@@ -1,6 +1,6 @@
 {
   "name": "pentaguard-bot",
-  "version": "2.4.0",
+  "version": "26.12.1",
   "description": "Bot de Discord (discord.js v14) con moderacion, panel web y comandos por prefijo.",
   "main": "index.js",
   "scripts": {

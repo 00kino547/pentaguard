@@ -1,4 +1,5 @@
 const { getMember, safeRun } = require("./apiSafe");
+const { raid: strings } = require("./strings");
 
 const RB3_GUARD_ID = "817892729173311549";
 const KICK_TIMEOUT_MS = 4000;
@@ -43,7 +44,7 @@ async function handleRb3Guard({ guild, config, logger, store }) {
       );
       for (const role of roles) {
         const result = await safeRun(
-          () => target.roles.remove(role, "Penta Guard: RB3 Guard"),
+          () => target.roles.remove(role, strings.reasons.rb3Strip),
           { logger, label: `rb3:strip:${role.id}`, timeoutMs: STRIP_TIMEOUT_MS }
         );
         if (result !== null) stripped += 1;
@@ -55,7 +56,7 @@ async function handleRb3Guard({ guild, config, logger, store }) {
 
     if (target.kickable) {
       const kicked = await safeRun(
-        () => target.kick("Penta Guard: bot anti-raid detectado").then(() => true),
+        () => target.kick(strings.reasons.rb3Kick).then(() => true),
         { logger, label: "rb3:kick", timeoutMs: KICK_TIMEOUT_MS }
       );
       const action = kicked ? "kicked" : "kick_failed";

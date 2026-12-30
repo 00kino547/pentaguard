@@ -35,7 +35,7 @@ test("descripciones slash ocultas son neutras", () => {
 
 test("bad_help responde en privado al autor", () => {
   const source = readSource("commands/slash_bad/bad_help.js");
-  assert.match(source, /ephemeral:\s*true/);
+  assert.match(source, /flags:\s*MessageFlags\.Ephemeral/);
   assert.match(source, /ctx\.reply/);
   assert.doesNotMatch(source, /channel\.send|interaction\.channel/);
 });

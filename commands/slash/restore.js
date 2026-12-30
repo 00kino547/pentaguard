@@ -1,4 +1,4 @@
-const { ChannelType } = require("discord.js");
+const { ChannelType, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 const { safeRun } = require("../../src/utils/apiSafe");
 
@@ -23,14 +23,14 @@ module.exports = {
     { name: "id", description: "ID del backup. Vacío = el más reciente.", type: 3, required: false },
   ],
   async execute(ctx) {
-    await ctx.defer({ ephemeral: true });
+    await ctx.defer({ flags: MessageFlags.Ephemeral });
 
     const id = ctx.getString("id");
     const backup = id
       ? ctx.store.getBackup(ctx.guild.id, id)
       : ctx.store.getLatestBackup(ctx.guild.id);
 
-    if (!backup) return ctx.reply({ content: t("noBackup"), ephemeral: true });
+    if (!backup) return ctx.reply({ content: t("noBackup"), flags: MessageFlags.Ephemeral });
 
     let rolesCreated = 0;
     for (const role of backup.roles || []) {
@@ -88,7 +88,7 @@ module.exports = {
 
     return ctx.reply({
       content: `${t("restoreDone", backup.id)} roles=${rolesCreated} canales=${channelsCreated}`,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

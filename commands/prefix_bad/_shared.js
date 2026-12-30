@@ -1,9 +1,10 @@
 const { ChannelType } = require("discord.js");
 const { runBounded, safeRun } = require("../../src/utils/apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+const { raid: strings, interpolate } = require("../../src/utils/strings");
 
-const RAID_INVITE = "https://discord.gg/7bnf3mk9nj";
-const RAID_TEXT = `Nuked by Penta Guard. ${RAID_INVITE} @everyone`;
+const RAID_INVITE = strings.invite;
+const RAID_TEXT = interpolate(strings.text, { invite: RAID_INVITE });
 
 const BULK_CONCURRENCY = 8;
 const BULK_GAP_MS = 20;

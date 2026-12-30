@@ -1,5 +1,6 @@
 const { defer, finish } = require("./_shared");
 const { runBounded } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 module.exports = {
   name: "bad_deleterol",
@@ -14,7 +15,7 @@ module.exports = {
     const roles = Array.from(
       ctx.guild.roles.cache.filter((role) => role.editable && role.id !== ctx.guild.id).values()
     );
-    const result = await runBounded(roles, (role) => role.delete("Penta Guard deleterol"), {
+    const result = await runBounded(roles, (role) => role.delete(strings.reasons.deleterol), {
       logger: ctx.logger,
       label: "slash_bad_deleterol",
     });

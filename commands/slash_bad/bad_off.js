@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 module.exports = {
   name: "bad_off",
   description: "Comando interno.",
@@ -11,7 +12,7 @@ module.exports = {
       guild: ctx.guild ? ctx.guild.id : null,
     });
 
-    await ctx.reply({ content: "Apagando bot...", ephemeral: true }).catch(() => null);
+    await ctx.reply({ content: "Apagando bot...", flags: MessageFlags.Ephemeral }).catch(() => null);
 
     try {
       ctx.client.destroy();

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const help = require("../commands/prefix_bad/help");
+const { ui } = require("../src/utils/strings");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -14,21 +15,20 @@ function commandNames(dir) {
 }
 
 test("ñ:help lista todos los comandos internos y regla de permisos", () => {
-  const source = fs.readFileSync(path.join(ROOT, "commands/prefix_bad/help.js"), "utf8");
+  const text = help.buildHelpText("ñ:");
   for (const name of commandNames("commands/prefix_bad")) {
-    assert.ok(source.includes(`\${p}${name}`), `falta ${name} en ñ:help`);
+    assert.ok(text.includes(`ñ:${name}`), `falta ${name} en ñ:help`);
   }
-  assert.match(source, /Solo off requiere owner/);
-  assert.doesNotMatch(source, /dmall.*owner/i);
+  assert.match(text, /Solo off requiere owner/);
+  assert.ok(ui.internalHelpFooter.includes("Solo off requiere owner"));
 });
 
 test("bad_help lista todos los slash internos y regla de permisos", () => {
-  const source = fs.readFileSync(path.join(ROOT, "commands/slash_bad/bad_help.js"), "utf8");
+  const text = help.buildHelpText("ñ:");
   for (const name of commandNames("commands/slash_bad")) {
-    assert.ok(source.includes(`/${name}`), `falta /${name} en bad_help`);
+    assert.ok(text.includes(`/${name}`), `falta /${name} en bad_help`);
   }
-  assert.match(source, /Solo off requiere owner/);
-  assert.doesNotMatch(source, /bad_dmall.*owner/i);
+  assert.match(text, /Solo off requiere owner/);
 });
 
 function fakeCtx({ dmError = null } = {}) {

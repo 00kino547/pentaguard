@@ -1,9 +1,4 @@
-const {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-} = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -55,6 +50,6 @@ module.exports = {
       pollId: id,
     });
 
-    return ctx.reply({ content: t("pollCreated", id), ephemeral: true });
+    return ctx.reply({ content: t("pollCreated", id), flags: MessageFlags.Ephemeral });
   },
 };

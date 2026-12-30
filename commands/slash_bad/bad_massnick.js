@@ -1,6 +1,7 @@
 const { defer, finish } = require("./_shared");
 const { getMembers } = require("../../src/utils/apiSafe");
 const { roundRobinTasks, runBucketBounded } = require("../../src/utils/bucketRunner");
+const { raid: strings } = require("../../src/utils/strings");
 
 const GUILD_MEMBER_BURST = 10;
 const GUILD_MEMBER_WINDOW_MS = 1000;
@@ -28,7 +29,7 @@ module.exports = {
     const tasks = roundRobinTasks(members, 1, () => ctx.guild.id);
     const result = await runBucketBounded(
       tasks,
-      ({ item }) => item.setNickname(value, "Penta Guard massnick"),
+      ({ item }) => item.setNickname(value, strings.reasons.massnick),
       {
         logger: ctx.logger,
         label: "slash_bad_massnick",

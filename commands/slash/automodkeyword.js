@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -31,6 +32,6 @@ module.exports = {
     });
 
     const msg = action === "add" ? t("keywordAdded", word) : t("keywordRemoved", word);
-    return ctx.reply({ content: msg, ephemeral: true });
+    return ctx.reply({ content: msg, flags: MessageFlags.Ephemeral });
   },
 };

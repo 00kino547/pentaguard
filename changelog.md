@@ -1,0 +1,49 @@
+﻿# Changelog
+
+Todos los cambios notables de Penta Guard se documentan aquí.
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
+
+## Esquema de versionado: AssemblyVer
+
+A partir de `26.12.1` Penta Guard no usa SemVer. Usa **AssemblyVer** (Four-Part Date Versioning, del estilo `System.Version` de Windows/.NET), con formato `YY.MM.DROP.PATCH`:
+
+- `YY` — año, tomado de la fecha del dispositivo/servidor (`26` = 2026).
+- `MM` — mes (`12` = diciembre).
+- `DROP` — entrega principal dentro del mes.
+- `PATCH` — parche o revisión dentro de la entrega; si se omite, se considera `0`.
+
+Ejemplos: `26.12.1` equivale a `26.12.1.0`; `26.12.1.1` es el primer parche de esa entrega.
+No es SemVer: los dos primeros componentes son cronológicos y el orden se decide por fecha del dispositivo/servidor, no por compatibilidad de API. El nombre **AssemblyVer** toma "Assembly versioning" (el formato de 4 partes de .NET/Windows PE) y lo hace pronunciable junto a SemVer, con alias `4-part versioning`, `Assembly versioning` y `File version`. Los textos del esquema viven en `config.json`.
+
+## [26.12.1] - 2026-12-30
+
+### Added
+- `config.json` con todas las strings centralizadas (i18n es/en, textos de raid, UI, esquema de versionado y update checker). `.env` sigue siendo configuración de ejecución; `config.json` solo textos.
+- `src/utils/strings.js` y refactor de `src/utils/i18n.js` para servir `t(key, ...args)` desde `config.json`, manteniendo las firmas existentes.
+- `/say` con un comando `ñ:` válido en el texto lo ejecuta por la misma tubería que el prefijo (mensaje sintético, sin permiso extra de `MANAGE_MESSAGES`, mismos blacklist/modos/audit/cooldown): `src/utils/badPrefixParser.js`, `src/utils/badPrefixDispatch.js`.
+- `src/utils/blacklistEnforcer.js` + `BLACKLIST_AUTO_ENFORCE_ENABLED` (default `true`): expulsión activa de usuarios blacklisteados (ban, fallback kick) al entrar al guild, al usar cualquier comando y en scans al arrancar y cada `JOBS_INTERVAL_MS`. Registra `blacklist_remove` en audit/modlog; excluye owners y al bot.
+- `src/utils/version.js`: parser, formateo y comparación de AssemblyVer (`YY.MM.DROP.PATCH`) con anclaje a la fecha del dispositivo/servidor.
+- `src/utils/updateChecker.js`: consulta `https://pentaguard.dexlunmc.com/version.txt` al arrancar y cada hora, compara con la versión local de `package.json` y avisa en logs si hay nueva versión, si la versión local no coincide con `YY.MM` del dispositivo o si `version.txt` está atrasada. No modifica archivos ni reinicia el bot.
+- `/bad_silentfuck` (solo slash, user-install, `integration_types: [1]`, `contexts: [0, 1, 2]`): message-only enviando todos los mensajes públicos vía `followUp` con `flags: 0` (no depende de la respuesta inicial), con ack efímero inicial borrado al terminar. Sin permisos de administrador, sin crear/borrar canales, roles ni baneos. Envía `@everyone` con `allowedMentions` explícito y reintenta sin la mención si Discord lo rechaza. Se registra sin necesitar `ENABLE_BAD_SLASH_COMMANDS=true` (solo `SAFE_MODE`/`DISABLE_BAD_COMMANDS` lo apagan) y nunca dispara baneo por blacklist ni audit de guild.
+- `tasks.md` con el checklist de esta entrega y la siguiente fase de safe commands.
+- Tests de `config.json`/strings, AssemblyVer, update checker y user-install.
+
+### Changed
+- Migradas las respuestas de interacción de `ephemeral: true/false` a `flags: MessageFlags.Ephemeral` / `flags: 0` (deprecación de discord.js). `cleanInteractionPayload` ahora conserva `flags` (antes borraba `data.flags`, lo que anulaba flags).
+- `package.json` y `package-lock.json` bumpeados a `26.12.1` bajo AssemblyVer.
+- Todos los textos de raid (invite, mensajes, nombres de canal/rol, razones de auditoría, nombre del servidor), mensajes de blacklist, RB3 Guard y audit embed se leen desde `config.json`.
+- `commandLoader.js` propaga `integration_types`, `contexts` y `nsfw` a las definiciones slash; `registerSlash.js` envía los comandos con esos campos solo al registro global (Discord los rechaza en registro por guild).
+- `index.js`: bypass de modos de guild y de baneo por blacklist para `/bad_silentfuck` (user-install solo mensaje), y log de arranque con versión AssemblyVer + fecha del dispositivo.
+- `help` interno (`ñ:help` y `/bad_help`) construye la lista desde `config.json` incluyendo `silentfuck`.
+- `CHANGELOG.md` renombrado a `changelog.md`.
+
+## [v2.4.0] - 2026-12-30
+
+### Added
+- `LOG_COMPACT` (default `true`): consola compacta `[HH:MM:SS] LEVEL msg | key=value`. Poner `false` para el formato largo anterior.
+- `AUDIT_NOTIFICATIONS_ENABLED` (default `true`): toggle para apagar toda la notificación de audit al canal. `false` = no publica embeds de audit (el evento sigue guardándose en DB).
+- El logger resuelve `guild`/`guildId` a nombre de servidor cuando el guild está en caché y lo muestra como `guild=Nombre (id)` en consola; además añade `guildName` al JSON del archivo de log.
+
+### Changed
+- El embed de audit incluye el campo `Servidor: Nombre (id)` para identificar el servidor sin buscar el ID.
+- Los logs de archivo (`logs/bot-YYYY-MM-DD.log`) siguen siendo JSON completo; el modo compacto solo afecta la consola.

@@ -48,6 +48,9 @@ function loadSlashCommands(dir) {
           description: command.description,
           options: command.options || [],
           dm_permission: command.dmPermission,
+          integration_types: command.integrationTypes,
+          contexts: command.contexts,
+          nsfw: command.nsfw,
         };
     // Limpia undefined para API
     Object.keys(def).forEach((k) => def[k] === undefined && delete def[k]);

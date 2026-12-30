@@ -1,3 +1,4 @@
+const { MessageFlags } = require("discord.js");
 module.exports = {
   name: "automodlist",
   description: "Muestra la configuracion de auto-mod.",
@@ -11,7 +12,7 @@ module.exports = {
         `Max menciones: ${cfg.maxMentions}`,
         `Palabras: ${(cfg.keywords || []).length ? cfg.keywords.join(", ") : "ninguna"}`,
       ].join("\n"),
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };

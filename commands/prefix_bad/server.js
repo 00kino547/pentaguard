@@ -1,5 +1,6 @@
 const { RAID_IMAGE } = require("../slash_bad/_shared");
 const { safeRun } = require("../../src/utils/apiSafe");
+const { raid: strings } = require("../../src/utils/strings");
 
 module.exports = {
   name: "server",
@@ -9,7 +10,7 @@ module.exports = {
     await ctx.safeDelete();
     ctx.logger.warn("bad:server ejecutado", { guild: ctx.guild.id, by: ctx.user.id });
 
-    await safeRun(() => ctx.guild.setName("Raided by Penta Guard."), {
+    await safeRun(() => ctx.guild.setName(strings.serverName), {
       logger: ctx.logger,
       label: "server:name",
     });

@@ -83,8 +83,10 @@ function getMember(guild, id, options = {}) {
       return fetched;
     })
     .catch((error) => {
-      if (logger && typeof logger.warn === "function") {
-        logger.warn(`[apiSafe] no se pudo obtener miembro ${id}`, { error: error.message });
+      const notMember = Number(error && error.code) === 10007 || /Unknown Member/i.test(String(error && error.message));
+      const level = notMember ? "debug" : "warn";
+      if (logger && typeof logger[level] === "function") {
+        logger[level](`[apiSafe] no se pudo obtener miembro ${id}`, { error: error.message });
       }
       return null;
     });

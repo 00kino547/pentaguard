@@ -1,4 +1,4 @@
-const { ChannelType, PermissionFlagsBits } = require("discord.js");
+const { ChannelType, PermissionFlagsBits, MessageFlags } = require("discord.js");
 const { t } = require("../../src/utils/i18n");
 
 module.exports = {
@@ -11,12 +11,12 @@ module.exports = {
   ],
   async execute(ctx) {
     if (!ctx.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
-      return ctx.reply({ content: t("needPerms", ["MANAGE_GUILD"]), ephemeral: true });
+      return ctx.reply({ content: t("needPerms", ["MANAGE_GUILD"]), flags: MessageFlags.Ephemeral });
     }
 
     const channel = ctx.getChannelOption("canal", true);
     if (!channel || channel.type !== ChannelType.GuildText) {
-      return ctx.reply({ content: t("notFound"), ephemeral: true });
+      return ctx.reply({ content: t("notFound"), flags: MessageFlags.Ephemeral });
     }
 
     ctx.store.setReportChannel(ctx.guild.id, channel.id);
@@ -27,6 +27,6 @@ module.exports = {
       channelId: channel.id,
     });
 
-    return ctx.reply({ content: `Canal de reportes: <#${channel.id}>.`, ephemeral: true });
+    return ctx.reply({ content: `Canal de reportes: <#${channel.id}>.`, flags: MessageFlags.Ephemeral });
   },
 };
