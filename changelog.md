@@ -18,6 +18,7 @@ No es SemVer: los dos primeros componentes son cronológicos y el orden se decid
 ## [26.12.3] - 2026-12-30
 
 ### Added
+- `config.yml.example`: plantilla de configuración local en YAML (sin secretos), junto con `config.yml` añadido a `.gitignore` (parche de emergencia incluido en `v26.12.3`; commit creado desde GitHub y firmado automáticamente por GitHub, sin firma GPG local).
 - `/bad_dryrun` en `commands/slash_bad/`: simulación con embed efímero (banner, logo y campos por acción), `ownerOnly`, solo registrada cuando los bad slash están habilitados. Se lista como bad command en el help interno salvo en guilds `passive`.
 - Tests de embeds (`tests/embeds.test.js`) que ejecutan todos los slash safe (con sus subcomandos), todos los prefix safe y los `/bad_*` rápidos verificando embeds con color, banner/imagen, thumbnail, autor de marca y footer AssemblyVer; tests de colores/dedup del logger y gating de `bad_dryrun`.
 

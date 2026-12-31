@@ -1,0 +1,68 @@
+# Penta Guard - plantilla de config.yml (archivo local, ignorado por git)
+# Copia este archivo a config.yml para guardar tu configuracion local fuera del repositorio.
+# El bot lee la ejecucion desde .env y los textos/metadatos desde config.json.
+# No pongas tokens ni secretos aqui si vas a compartir este archivo.
+
+version: "26.12.3"
+versionScheme: AssemblyVer
+
+bot:
+  activity: "La seguridad de tu servidor"
+  language: "es"
+  safePrefix: "!"
+  badPrefix: "ñ:"
+
+slash:
+  # instant (default con guildId): global + puente temporal de guild al cambiar comandos
+  # guild: normales solo por guild, global solo user-install
+  # global: solo global y limpia los slash de guild
+  # both: global + guild fijo (duplicados en guildId)
+  scope: instant
+  bridgeCleanupMs: 15000
+  guildId: ""
+  guildIds: []
+  enableBadSlashCommands: false
+
+limits:
+  safeMode: false
+  disableBadCommands: false
+  commandCooldownMs: 3000
+  userRateMax: 8
+  userRateWindowMs: 10000
+
+automod:
+  enabled: true
+  keywords: []
+  maxMentions: 8
+  maxMessagesPerSecond: 8
+
+audit:
+  channelId: ""
+  notificationsEnabled: true
+
+webPanel:
+  enabled: false
+  port: 3000
+  token: ""
+
+blacklist:
+  remoteEnabled: true
+  url: "https://pentaguard.dexlunmc.com/blacklist-global-bot.txt"
+  fallbackUrl: "https://github.com/00kino547/pentaguard/raw/refs/heads/main/blacklist-global-bot.txt"
+  file: "data/blacklist-global-bot.txt"
+  commitCheck: true
+  refreshMs: 600000
+  timeoutMs: 8000
+  autoEnforceEnabled: true
+  banEnabled: false
+  supportContact: "el soporte del bot"
+
+logging:
+  level: "info"
+  compact: true
+
+persistence:
+  dataDir: "data"
+  dbFile: "db.json"
+  cleanupIntervalMs: 1800000
+  dataRetentionMs: 604800000

@@ -1,5 +1,6 @@
 node_modules/
 .env
+config.yml
 tokenxsiacaso.txt
 proxies.txt
 proxy.txt
